@@ -70,14 +70,14 @@ The proxy sends `Host` (or `X-Forwarded-Host`) and `X-Forwarded-Proto`. Each ent
 ## In a container
 
 ```dockerfile
-FROM node:26.13.1-bookworm-slim AS build
+FROM node:26.14.0-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
@@ -137,8 +137,8 @@ Astro has no official Bun adapter, and its team has said it does not plan Bun-sp
 
 ## Requirements
 
-- Astro 7.4.11 or later within 7.x.
-- Bun 1.4.4 or later, to run the server.
+- Astro 7.4.14 or later within 7.x.
+- Bun 1.4.5 or later, to run the server.
 - The Node version Astro requires, for `astro dev` and `astro build`.
 
 ## Development

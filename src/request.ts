@@ -6,7 +6,7 @@ type AllowedDomains = NonNullable<ReturnType<BaseApp["getAllowedDomains"]>>;
 /**
  * The request Astro renders, and the client's address for `app.render()`. Bun builds `request.url` from the Host header, which the client writes, so the URL is kept only when Host matches `security.allowedDomains`; otherwise it is `localhost` on the server's port, as in Astro's Node adapter. Astro applies X-Forwarded-Proto, -Host, and -Port itself.
  * The client's address is the first X-Forwarded-For entry when Host or X-Forwarded-Host matched, else the socket's.
- * The rules are Astro's since 7.4.11 (`validateHost` and `validateForwardedHeaders`, which it does not export; the public `BaseApp.validateForwardedHost` checks one host with them since 7.4.13, but cannot pick the protocol Host is matched with): X-Forwarded-Proto counts only when an entry allows it for the host in use, and an entry matches protocol, host, and port together.
+ * The rules are Astro's since 7.4.11 (`validateHost` and `validateForwardedHeaders`, which it does not export; the public `BaseApp.validateForwardedHost` checks one host with them since 7.4.13, but cannot pick the protocol Host is matched with): X-Forwarded-Proto counts only when an entry allows it for the host in use, and an entry matches protocol, host, and port together, as image `remotePatterns` do since 7.4.14.
  */
 export function forAstro(
   request: Request,
@@ -88,8 +88,8 @@ function protocolFor(
 const DEFAULT_PORTS: Record<string, string> = { http: "80", https: "443" };
 
 /**
- * Whether an entry allows this protocol, host, and port together. An entry without a protocol allows http and https.
- * A forwarded port matches only an entry that lists it; otherwise an entry's port matches the host's, or the protocol's default.
+ * Whether an entry allows this protocol, host, and port together, as `matchOrigin` in `@astrojs/internal-helpers` 0.13.3 does. Protocols compare ignoring case, and an entry without a protocol allows http and https.
+ * A forwarded port matches only an entry that lists it; otherwise an entry's port matches the host's, or the default of the protocol as written, so not of `HTTPS` (withastro/astro#18916).
  */
 function admits(
   domains: AllowedDomains,
@@ -97,16 +97,16 @@ function admits(
   host: Host,
   forwardedPort?: string,
 ): boolean {
+  const lower = protocol.toLowerCase();
   return domains.some(
     (entry) =>
-      (entry.protocol === undefined
-        ? protocol === "http" || protocol === "https"
-        : entry.protocol === protocol.toLowerCase()) &&
+      (entry.protocol
+        ? entry.protocol.toLowerCase() === lower
+        : lower === "http" || lower === "https") &&
       hostnameMatches(host.hostname, entry.hostname) &&
       (forwardedPort !== undefined
         ? entry.port === forwardedPort
-        : entry.port === undefined ||
-          entry.port === (host.port ?? DEFAULT_PORTS[protocol.toLowerCase()])),
+        : !entry.port || entry.port === (host.port ?? DEFAULT_PORTS[protocol])),
   );
 }
 

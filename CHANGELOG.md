@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Requires Astro 7.4.14 or later, and Bun 1.4.5 or later.
+- `security.allowedDomains` matches `Host` and the forwarded headers as Astro 7.4.14 and its Node adapter do: a protocol compares ignoring case, so `X-Forwarded-Proto: HTTPS` counts as `https`, and an empty `protocol` or `port` counts as none. As in Astro 7.4.14, an entry with `port: "443"` does not match `X-Forwarded-Proto: HTTPS` on a host without a port (withastro/astro#18916); lowercase `https`, which proxies send, is unaffected.
+
 ## 0.2.1
 
 - `astro preview` fails, exiting 1, when its server cannot listen, for one because another server holds the port; it used to take that other server for its own and exit 0. The server now says when it listens, instead of the preview probing the port.
