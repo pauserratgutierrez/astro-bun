@@ -44,9 +44,6 @@ export interface Options {
   preload?: boolean;
 }
 
-/** Where sessions are kept when the config names no driver: relative, so the server resolves it in its working directory, not on the build machine. */
-const SESSIONS_DIR = "node_modules/.astro/sessions";
-
 const NAME = "@pauserratgutierrez/astro-bun";
 const CONFIG_ID = "virtual:astro-bun:config";
 const RESOLVED_CONFIG_ID = `\0${CONFIG_ID}`;
@@ -60,13 +57,23 @@ export default function bun(options: Options = {}): AstroIntegration {
     hooks: {
       "astro:config:setup": ({ config: initial, command, updateConfig }) => {
         const { session } = initial;
+        // The driver resolves a relative path in its working directory: `astro dev`, which `--root` can start elsewhere, takes the absolute path, and a build the path from the project, so the bundle holds none from the build machine.
+        const sessions = fileURLToPath(new URL("sessions", initial.cacheDir));
         updateConfig({
-          // Sessions work with no driver configured, on files, as with Astro's Node adapter; `session: false` keeps them off.
+          // Sessions work with no driver configured, on files under `cacheDir`, as with Astro's Node adapter; `session: false` keeps them off.
           ...(session !== false && !session?.driver
             ? {
                 session: {
                   ...session,
-                  driver: sessionDrivers.fsLite({ base: SESSIONS_DIR }),
+                  driver: sessionDrivers.fsLite({
+                    base:
+                      command === "dev"
+                        ? sessions
+                        : relative(
+                            fileURLToPath(initial.root),
+                            sessions,
+                          ).replaceAll("\\", "/"),
+                  }),
                 },
               }
             : {}),

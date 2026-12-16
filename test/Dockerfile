@@ -2,7 +2,7 @@
 #   docker build -f test/Dockerfile -t astro-bun-test . && docker run --rm astro-bun-test
 FROM oven/bun:1.4.5-slim AS bun
 
-FROM node:26.14.0-bookworm-slim
+FROM node:26.15.0-bookworm-slim
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /work
 COPY package.json bun.lock ./

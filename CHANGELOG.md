@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Requires Astro 7.5.0 or later.
+- `X-Forwarded-Proto: HTTPS` matches a `security.allowedDomains` entry with `port: "443"` as `https` does, following Astro 7.5.0's fix of withastro/astro#18916. Lowercase values decide as before.
+- With `streaming: false`, the 500 page rendered for a thrown error is sent whole too, with its `Content-Length` (withastro/astro#18860, fixed in Astro 7.5.0). The adapter needed no change; a test now covers it.
+- A build runs from another directory, with `node_modules/` beside it, since Astro 7.5.0 no longer writes the build machine's paths into its manifest.
+- Sessions without a driver are kept under `cacheDir`, as with Astro's Node adapter: in `node_modules/.astro/sessions` by default, as before. `astro dev` started from another directory with `--root` keeps them in the project, not in that directory.
+
 ## 0.3.0
 
 - Requires Astro 7.4.14 or later, and Bun 1.4.5 or later.

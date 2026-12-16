@@ -1,0 +1,9 @@
+---
+// Resolves after the head would have streamed.
+const later = new Promise((resolve) => setTimeout(() => resolve("awaited part"), 50));
+---
+
+<html lang="en">
+  <head><title>Server error</title></head>
+  <body><h1>Rendered error page</h1><p>{later}</p></body>
+</html>

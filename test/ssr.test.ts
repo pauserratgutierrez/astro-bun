@@ -183,7 +183,7 @@ describe("host and client address", () => {
       url: "https://port.example/info",
       clientAddress: "203.0.113.7",
     });
-    // Since Astro 7.4.14 a protocol compares ignoring case, but the default port is that of the protocol as written: `HTTPS` has none (withastro/astro#18916).
+    // Uppercase too, also against the default port, since Astro 7.5.0 (withastro/astro#18916).
     expect(
       await info({
         Host: "port.example",
@@ -191,8 +191,8 @@ describe("host and client address", () => {
         ...forwardedFor,
       }),
     ).toMatchObject({
-      url: `http://localhost:${server.port}/info`,
-      clientAddress: "127.0.0.1",
+      url: "https://port.example/info",
+      clientAddress: "203.0.113.7",
     });
     // X-Forwarded-Proto counts only when an entry allows it for the host in use.
     expect(

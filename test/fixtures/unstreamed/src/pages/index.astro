@@ -1,0 +1,9 @@
+---
+// Resolves after the head would have streamed.
+const later = new Promise((resolve) => setTimeout(() => resolve("awaited part"), 50));
+---
+
+<html lang="en">
+  <head><title>unstreamed fixture</title></head>
+  <body><p>{later}</p></body>
+</html>
