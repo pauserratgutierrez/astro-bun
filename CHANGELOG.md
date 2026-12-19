@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Requires Bun 1.5.0 or later, for its fixes to `Bun.serve` and HTTP, among them security fixes. On Bun 1.5 the idle timeout never closes a connection early: `idleTimeout` seconds without a byte close it within 4 s more, and it applies before a connection's first request too.
+- On Bun 1.5 a page that fails after it started streaming is still logged once through the configured logger, and Bun now also prints the error to stderr on its own, which no option of the adapter or of `Bun.serve` turns off.
+
 ## 0.4.0
 
 - Requires Astro 7.5.0 or later.

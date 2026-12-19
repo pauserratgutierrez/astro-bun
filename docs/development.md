@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-- Bun 1.4.5: the install, the formatter (`bun fmt`), the typecheck, the tests, and the servers the tests start.
+- Bun 1.5.0: the install, the formatter (`bun fmt`), the typecheck, the tests, and the servers the tests start.
 - Node, in a version Astro supports (CI uses 26.15.0): the tests build each fixture with the Astro CLI on Node, as an app builds.
 - Docker, for the suite on Linux from another OS.
 
@@ -51,4 +51,4 @@ Each fix to Astro's Node adapter is a case that broke in production, and the ada
 - `test/fixtures/<name>/` is an Astro project whose config imports the adapter from `dist/`.
 - `test/helpers.ts` builds a fixture, runs its server on Bun in the fixture's directory, signals it, and sends raw requests for headers `fetch` refuses.
 - A test starts its server on port 0 and reads the port it got from the server's first line, so it never collides with another server on the machine.
-- Bun counts idle time in 4-second steps: a fixture with `idleTimeout: 2` cuts a connection quiet for 4 s, so its slow endpoints pause 6 s.
+- Bun closes a connection quiet for N to N + 4 s: a fixture with `idleTimeout: 2` cuts one within 6 s, so its slow endpoints pause 8 s.

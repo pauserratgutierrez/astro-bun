@@ -43,8 +43,8 @@ The server listens on `HOST` and `PORT`, or on Astro's `server.host` and `server
 
 ```js
 bun({
-  idleTimeout: 60, // seconds without a byte before Bun closes a connection; Bun counts them in 4-second steps
-  maxRequestBodySize: 128 * 1024 * 1024, // bytes; larger bodies get 413 before the app runs
+  idleTimeout: 60, // seconds without a byte before Bun closes a connection, which it does within 4 s more
+  maxRequestBodySize: 128 * 1024 * 1024, // bytes; larger bodies get 413, before the app runs when they declare their length
   shutdownTimeout: 8000, // milliseconds SIGTERM waits for the responses in flight
   streaming: true, // send pages as they render
   preload: true, // load every page module at startup
@@ -77,7 +77,7 @@ RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
-FROM oven/bun:1.4.5-slim
+FROM oven/bun:1.5.0-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
@@ -138,7 +138,7 @@ Astro has no official Bun adapter, and its team has said it does not plan Bun-sp
 ## Requirements
 
 - Astro 7.5.0 or later within 7.x.
-- Bun 1.4.5 or later, to run the server.
+- Bun 1.5.0 or later, to run the server.
 - The Node version Astro requires, for `astro dev` and `astro build`.
 
 ## Development

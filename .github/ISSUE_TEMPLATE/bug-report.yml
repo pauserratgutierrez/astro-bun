@@ -7,7 +7,7 @@ body:
     attributes:
       label: Versions
       description: The adapter, Astro, and Bun, and the Node that runs `astro build`.
-      placeholder: "@pauserratgutierrez/astro-bun 0.4.0, astro 7.5.2, bun 1.4.5, node 26.15.0"
+      placeholder: "@pauserratgutierrez/astro-bun 0.5.0, astro 7.5.2, bun 1.5.0, node 26.15.0"
     validations:
       required: true
   - type: textarea
@@ -27,4 +27,4 @@ body:
     id: os
     attributes:
       label: Operating system
-      placeholder: Linux (Docker oven/bun:1.4.5-slim), macOS 16, Windows 11
+      placeholder: Linux (Docker oven/bun:1.5.0-slim), macOS 16, Windows 11

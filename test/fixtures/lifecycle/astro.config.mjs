@@ -3,7 +3,7 @@ import bun from "../../../dist/index.js";
 
 export default defineConfig({
   output: "server",
-  // Bun counts idle time in 4-second steps: 2 cuts a connection quiet for 4 s.
+  // Bun closes a connection quiet for N to N + 4 s: 2 cuts one within 6 s.
   adapter: bun({
     idleTimeout: 2,
     maxRequestBodySize: 1024,

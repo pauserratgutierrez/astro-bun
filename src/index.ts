@@ -18,12 +18,12 @@ export interface Options {
    */
   staticMemoryBudget?: number;
   /**
-   * Seconds a connection may go without a byte either way before Bun closes it, from 0 (never) to 255. Bun's own default, 10, also resets a render slower than that to its first byte. Event streams are exempt.
+   * Seconds a connection may go without a byte either way before Bun closes it, which it does within 4 s more, from 0 (never) to 255. Bun's own default, 10, also resets a render slower than that to its first byte. Event streams are exempt.
    * @default 60
    */
   idleTimeout?: number;
   /**
-   * The largest request body, in bytes: past it Bun answers 413 before the app runs.
+   * The largest request body, in bytes: past it Bun answers 413, before the app runs when the body declares its length.
    * @default Bun's, 128 MiB
    */
   maxRequestBodySize?: number;

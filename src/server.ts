@@ -140,14 +140,11 @@ function start(): void {
     server = Bun.serve({
       port,
       hostname,
-      // Bun's development mode answers errors with a page that shows source code.
+      // Bun's development mode, which `bun --hot` and `bun --watch` turn on, answers errors with a page that shows source code.
       development: false,
-      // A second server on the same port fails instead of sharing it.
-      reusePort: false,
       idleTimeout: config.idleTimeout,
-      ...(config.maxRequestBodySize === undefined
-        ? {}
-        : { maxRequestBodySize: config.maxRequestBodySize }),
+      // Absent, Bun's own default.
+      maxRequestBodySize: config.maxRequestBodySize,
       routes: statics.routes,
       fetch: handler,
       error(error) {
