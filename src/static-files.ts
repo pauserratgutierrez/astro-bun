@@ -4,11 +4,14 @@ import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { AstroConfig } from "astro";
 
-/** The file the build writes into the server directory, read by the server at startup. */
-export const STATIC_MANIFEST = "static-manifest.json";
+/** The directory, inside the server directory, of what the build writes about the client files for the server to read at startup: one directory, so `bun compile` embeds it with one `--asset`. */
+export const STATIC_DIR = "static";
 
-/** The directory, inside the server directory, that holds the compressed copies of the client files. */
-export const COMPRESSED_DIR = "compressed";
+/** The manifest of the client files. */
+export const STATIC_MANIFEST = `${STATIC_DIR}/manifest.json`;
+
+/** The directory of the compressed copies of the client files. */
+export const COMPRESSED_DIR = `${STATIC_DIR}/compressed`;
 
 export type Encoding = "br" | "zstd" | "gzip";
 

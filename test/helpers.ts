@@ -42,7 +42,7 @@ export interface Running extends Launched {
 }
 
 /**
- * Runs a built fixture's server on Bun, in the fixture's directory, on a port the system picks unless `env` names one.
+ * Runs a built fixture's server on Bun, in the fixture's directory.
  * With `script`, Bun runs that file and passes it the entry's path, as an app with its own `Bun.serve` would load it.
  */
 export function launch(
@@ -51,19 +51,29 @@ export function launch(
   script?: string,
 ): Launched {
   const entry = `${root}dist/server/entry.mjs`;
-  const child = Bun.spawn(
+  return run(
     [
       process.execPath,
       "--no-env-file",
       ...(script ? [script, entry] : [entry]),
     ],
-    {
-      cwd: root,
-      env: { ...process.env, HOST: "127.0.0.1", PORT: "0", ...env },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+    root,
+    env,
   );
+}
+
+/** Runs a server's command in `cwd`, on a port the system picks unless `env` names one. */
+export function run(
+  command: string[],
+  cwd: string,
+  env: Record<string, string> = {},
+): Launched {
+  const child = Bun.spawn(command, {
+    cwd,
+    env: { ...process.env, HOST: "127.0.0.1", PORT: "0", ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   let log = "";
   const drain = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder();
@@ -80,12 +90,16 @@ export function launch(
 }
 
 /** Starts a built fixture's server and waits until it listens. */
-export async function start(
+export function start(
   root: string,
   env: Record<string, string> = {},
   script?: string,
 ): Promise<Running> {
-  const launched = launch(root, env, script);
+  return listening(launch(root, env, script));
+}
+
+/** Waits until a launched server listens. */
+export async function listening(launched: Launched): Promise<Running> {
   let exited = false;
   void launched.exited.then(() => (exited = true));
   const deadline = Date.now() + 15_000;

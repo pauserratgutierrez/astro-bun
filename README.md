@@ -89,6 +89,18 @@ CMD ["bun", "--no-env-file", "./dist/server/entry.mjs"]
 
 Bun handles `SIGTERM` itself as PID 1. A read-only container needs a session driver of its own if the app uses sessions.
 
+## One executable
+
+`bun compile` turns the build into one executable that holds the server, its dependencies, and the static files, so it runs without `dist/` or `node_modules` beside it:
+
+```sh
+astro build
+bun compile ./dist/server/entry.mjs --asset dist/client --asset dist/server/static --outfile app
+HOST=0.0.0.0 PORT=4321 ./app
+```
+
+`dist/server/static` is what the adapter's build writes about the client files: their manifest and compressed copies. The executable starts faster and uses less memory than `bun ./dist/server/entry.mjs` ([measured](./docs/design.md#one-executable)), reads no `.env` file, and runs on the operating system and architecture it was built on. Bun's [compiler docs](https://bun.com/docs/compiler/compatibility) list what else differs from running the source.
+
 ## Your own Bun.serve
 
 With `ASTRO_BUN_AUTOSTART=disabled`, the built entry starts nothing and exports what the server is made of, for an app that adds routes or WebSockets of its own:

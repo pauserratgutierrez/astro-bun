@@ -84,8 +84,8 @@ Astro puts the adapter first among the integrations, so its own `astro:build:don
 
 1. Lists `dist/client`, leaving out dotfiles except `/.well-known/`.
 2. Records each file's size, content hash (the base of its ETags), and whether it is under `build.assets` (cached for a year).
-3. Compresses text files of 512 bytes or more once, at the highest levels (Brotli 11, zstd 19, gzip 9: Node has zstd since 22.15, below Astro's minimum), and keeps a copy only when it saves at least 10%. Copies go to `dist/server/compressed/`, so the client directory keeps only what the build put there. With the Astro CLI on Bun 1.5 this step is much faster: a 1.4 MB script took 107 ms at Brotli 11 against 2,688 ms on Node 26 (zstd 19: 72 against 591 ms), and the copies came out within about 1% of Node's sizes.
-4. Writes `dist/server/static-manifest.json`.
+3. Compresses text files of 512 bytes or more once, at the highest levels (Brotli 11, zstd 19, gzip 9: Node has zstd since 22.15, below Astro's minimum), and keeps a copy only when it saves at least 10%. Copies go to `dist/server/static/compressed/`, so the client directory keeps only what the build put there. With the Astro CLI on Bun 1.5 this step is much faster: a 1.4 MB script took 107 ms at Brotli 11 against 2,688 ms on Node 26 (zstd 19: 72 against 591 ms), and the copies came out within about 1% of Node's sizes.
+4. Writes `dist/server/static/manifest.json`. The manifest and the copies share `dist/server/static/`, so [`bun compile`](#one-executable) embeds both with one `--asset`.
 
 ### Runtime: static files
 
@@ -128,6 +128,12 @@ An error is a plain-text 500, logged through `adapterLogger`; a client that alre
 ### Composition
 
 `dist/server/entry.mjs` exports `handler(request, server)` and `routes`. With `ASTRO_BUN_AUTOSTART=disabled` it starts nothing, so an app can run its own `Bun.serve` (WebSockets through `server.upgrade`, its own routes) and hand the rest to Astro.
+
+### One executable
+
+`bun compile ./dist/server/entry.mjs --asset dist/client --asset dist/server/static` compiles the server and its dependencies ahead of time into one executable and embeds the files it reads: Bun's docs give the command for Astro with `--asset dist/client`, and the adapter's build adds `dist/server/static`, which always exists. In the executable the entry and its assets keep their places relative to each other under Bun's virtual root, so the client directory, resolved from `import.meta.url`, is the embedded one; Sharp's native library is embedded when the app imports it, with warnings from Sharp's lookups of other platforms' packages. `--asset dist` does not work: the server's chunks then load as files, not as compiled modules. Nor does an executable named `server` or `client`: on Linux Bun refuses to build it, since its entry would take the path of the embedded directory of that name. The executable reads no `.env` file (checked), and runs only on the platform it was built on.
+
+Tested: the `static` build compiled and run from a directory without it, serving pages, compressed copies, a redirect, and the 404 page. Checked by hand on Windows and Linux: the `ssr` build, with an image through Sharp. Measured on Windows against `bun --no-env-file entry.mjs` with the `ssr` build, 16 requests at a time from the same machine: start 31 against 56 ms, 34 against 58 MiB, and `/info` 16.9k against 14.5k requests per second after 15 s of warm-up. Bun's own measurements put a warmed-up JIT ahead on some servers, so compare on the app before relying on the throughput.
 
 ### Preview
 
@@ -208,7 +214,7 @@ The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server
   - `ssr`: rendering through middleware, secrets, request bodies (also once moved to localhost), several `Set-Cookie`, a 500 that shows nothing internal, the prerendered 404, the `Host` and client-address matrix over raw requests (protocol, host, and port matched together), an image through Sharp.
   - `midstream`: a page failing after it started streaming ends unfinished and is logged once as a JSON `error` record, which Bun prints too; the server keeps answering.
   - `unstreamed`: with `streaming: false`, a page and the 500 page rendered for a thrown error are each sent whole, with their `Content-Length` (withastro/astro#18860, fixed in 7.5.0). Both await 50 ms: Bun sends a stream that has already ended with a `Content-Length` (measured on Bun 1.4.5 and 1.5.0), so a page with nothing to wait for shows no difference.
-  - `static`, `static-base`, `static-file`: encodings, 304 and HEAD on hashed files; names with `@`, accents, spaces, and `%`; `.well-known` and dotfiles; traversal attempts over raw TCP; POST to a static path; config redirects; `base` with `trailingSlash: "always"` from disk with Range; `build.format: "file"` with `trailingSlash: "never"`; a file another integration writes at build:done; a file copied in after the build.
+  - `static`, `static-base`, `static-file`: encodings, 304 and HEAD on hashed files; names with `@`, accents, spaces, and `%`; `.well-known` and dotfiles; traversal attempts over raw TCP; POST to a static path; config redirects; `base` with `trailingSlash: "always"` from disk with Range; `build.format: "file"` with `trailingSlash: "never"`; a file another integration writes at build:done; a file copied in after the build; the `static` build compiled with `bun compile` and run from a directory without it.
   - `lifecycle`: event streams past the idle timeout, 413, client aborts, unhandled rejections with their request (an endpoint, and a component that renders while the page streams), default sessions, preload, a port in use; on Linux and macOS, `SIGTERM` draining, `shutdownTimeout`, and a second signal.
   - `compose`: an app's own `Bun.serve` with the static routes, Astro's handler, its own route, and a WebSocket; `astro preview` with the CLI on Node, its server ending with the CLI, and a preview whose port another server holds exiting 1.
 - `bun run test:linux` runs the suite on Linux from any OS; CI runs it on Ubuntu.

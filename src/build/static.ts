@@ -9,6 +9,7 @@ import {
   type Encoding,
   hashOf,
   listFiles,
+  STATIC_DIR,
   STATIC_MANIFEST,
   type StaticFile,
   type StaticManifest,
@@ -79,6 +80,7 @@ export async function writeStaticManifest(
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, work));
   const manifest: StaticManifest = { files };
+  await mkdir(join(server, STATIC_DIR), { recursive: true });
   await writeFile(join(server, STATIC_MANIFEST), JSON.stringify(manifest));
   return manifest;
 }

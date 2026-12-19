@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 import type { StaticManifest } from "../src/static-files.js";
-import { build, raw, start, type Running } from "./helpers.js";
+import { build, listening, raw, run, start, type Running } from "./helpers.js";
 
 let site: Running;
 let based: Running;
@@ -19,7 +20,7 @@ beforeAll(async () => {
   ]);
   root = roots[0];
   manifest = await Bun.file(
-    join(root, "dist/server/static-manifest.json"),
+    join(root, "dist/server/static/manifest.json"),
   ).json();
   // As a deploy step that copies a file into the build would.
   await Bun.write(
@@ -206,9 +207,9 @@ describe("public files", () => {
   test("text files have their compressed copies written beside the server, not among the client files", () => {
     const notes = manifest.files.find((file) => file.path === "notes.txt")!;
     expect(Object.keys(notes.encodings).sort()).toEqual(["br", "gzip", "zstd"]);
-    expect(existsSync(join(root, "dist/server/compressed/notes.txt.br"))).toBe(
-      true,
-    );
+    expect(
+      existsSync(join(root, "dist/server/static/compressed/notes.txt.br")),
+    ).toBe(true);
     expect(existsSync(join(root, "dist/client/notes.txt.br"))).toBe(false);
   });
 });
@@ -325,5 +326,68 @@ describe("file format with trailingSlash never", () => {
     expect(await (await get(fileFormat, "/live")).text()).toContain(
       "Rendered on demand",
     );
+  });
+});
+
+describe("one executable from bun compile", () => {
+  let dir: string;
+  let compiled: Running;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "astro-bun-compile-"));
+    const executable = join(
+      dir,
+      process.platform === "win32" ? "app.exe" : "app",
+    );
+    // The command the README gives, run in the project.
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "compile",
+        "./dist/server/entry.mjs",
+        "--asset",
+        "dist/client",
+        "--asset",
+        "dist/server/static",
+        "--outfile",
+        executable,
+      ],
+      { cwd: root, stdout: "pipe", stderr: "pipe" },
+    );
+    const [out, err, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    if (code !== 0)
+      throw new Error(`bun compile exited ${code}\n${out}\n${err}`);
+    // In a directory without the build: every file comes from the executable.
+    compiled = await listening(run([executable], dir));
+  }, 120_000);
+
+  afterAll(async () => {
+    await compiled?.stop();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
+  });
+
+  test("serves pages, compressed copies, a redirect, and the 404 page from what it embeds", async () => {
+    expect(await (await get(compiled, "/about")).text()).toContain(
+      "Prerendered about page",
+    );
+    expect(await (await get(compiled, "/")).text()).toContain("On demand");
+    const notes = await get(compiled, "/notes.txt", {
+      "Accept-Encoding": "br",
+    });
+    expect(notes.headers.get("content-encoding")).toBe("br");
+    expect(DECODE.br(await notes.bytes())).toEqual(
+      await Bun.file(join(root, "public/notes.txt")).bytes(),
+    );
+    expect((await get(compiled, "/old")).headers.get("location")).toBe(
+      "/about",
+    );
+    const missing = await get(compiled, "/nowhere");
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain("Prerendered not-found page");
+    expect(compiled.log()).not.toContain("Cannot load");
   });
 });
