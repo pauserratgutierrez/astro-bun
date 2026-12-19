@@ -1,0 +1,6 @@
+---
+// Renders after the page has started streaming, and leaves a promise nothing handles.
+await new Promise((resolve) => setTimeout(resolve, 20));
+void Promise.reject(new Error("rejected while streaming"));
+---
+<p>rendered later</p>

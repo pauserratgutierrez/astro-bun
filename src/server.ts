@@ -1,5 +1,6 @@
 // The server entrypoint: Astro bundles it into dist/server/entry.mjs, whose top-level code starts the server.
 // ASTRO_BUN_AUTOSTART=disabled leaves the start to an app that imports `handler` into its own Bun.serve.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { fileURLToPath } from "node:url";
 import type { Server } from "bun";
 import { createApp } from "astro/app/entrypoint";
@@ -40,6 +41,9 @@ if (statics.unlisted > 0)
   );
 /** The static files' routes, for an app that runs its own `Bun.serve`. */
 export const routes = statics.routes;
+
+/** The URL of the request a render is for, so a rejection it leaves unhandled names it, as in Astro's Node adapter. */
+const rendering = new AsyncLocalStorage<string>();
 
 /** Background work a render hands over, such as a cache provider's write: a shutdown waits for it. */
 const pending = new Set<Promise<unknown>>();
@@ -90,13 +94,15 @@ export async function handler(
       (routeData.type === "page" || routeData.type === "endpoint")
     )
       routeData = app.match(astroRequest);
-    const response = await app.render(astroRequest, {
-      addCookieHeader: true,
-      clientAddress,
-      routeData,
-      prerenderedErrorPageFetch: prerenderedErrorPage,
-      waitUntil,
-    });
+    const response = await rendering.run(astroRequest.url, () =>
+      app.render(astroRequest, {
+        addCookieHeader: true,
+        clientAddress,
+        routeData,
+        prerenderedErrorPageFetch: prerenderedErrorPage,
+        waitUntil,
+      }),
+    );
     // An event stream may stay quiet longer than the idle timeout.
     if (response.headers.get("content-type")?.startsWith("text/event-stream"))
       server.timeout(request, 0);
@@ -159,9 +165,12 @@ function start(): void {
   logger.info(`Server listening on ${server.url}`);
 
   // A rejection nothing handled is logged, not fatal: one bad promise does not take every request down.
-  process.on("unhandledRejection", (reason) =>
-    logger.error(`Unhandled rejection\n${describe(reason)}`),
-  );
+  process.on("unhandledRejection", (reason) => {
+    const url = rendering.getStore();
+    logger.error(
+      `Unhandled rejection${url === undefined ? "" : ` while rendering ${url}`}\n${describe(reason)}`,
+    );
+  });
 
   let stopping = false;
   const stop = async () => {

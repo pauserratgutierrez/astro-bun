@@ -62,13 +62,26 @@ describe("requests and errors", () => {
     expect(server.log()).not.toContain("Could not render");
   });
 
-  test("an unhandled rejection is logged, and the server keeps answering", async () => {
+  test("an unhandled rejection is logged with the request it came from, and the server keeps answering", async () => {
     expect(await (await fetch(`${server.origin}/reject`)).text()).toBe(
       "answered",
     );
     await until(() => server.log().includes("rejected on purpose"));
-    expect(server.log()).toContain("Unhandled rejection");
+    // The URL as Astro renders it: on localhost, since no host is allowed.
+    expect(server.log()).toContain(
+      `Unhandled rejection while rendering http://localhost:${server.port}/reject`,
+    );
     expect(await read(`${server.origin}/slow?ms=0`)).toBe("done after 0 ms");
+  });
+
+  test("a rejection from a component rendered while the page streams names its request too", async () => {
+    expect(await read(`${server.origin}/reject-later`)).toContain(
+      "rendered later",
+    );
+    await until(() => server.log().includes("rejected while streaming"));
+    expect(server.log()).toContain(
+      `Unhandled rejection while rendering http://localhost:${server.port}/reject-later`,
+    );
   });
 
   test("sessions work with no driver configured, kept under the server's working directory", async () => {
