@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Requires Astro 7.5.3 or later, for a security fix. With earlier versions and Astro's default config, a slash added to an action's URL (`/_actions/admin.deleteUser/`) stayed in the `action.name` that middleware reads while `admin.deleteUser` ran, which bypassed a check on the name.
+
 ## 0.5.0
 
 - Requires Bun 1.5.0 or later, for its fixes to `Bun.serve` and HTTP, among them security fixes. On Bun 1.5 the idle timeout never closes a connection early: `idleTimeout` seconds without a byte close it within 4 s more, and it applies before a connection's first request too.

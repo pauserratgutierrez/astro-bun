@@ -43,11 +43,11 @@
     "test:linux": "docker build -q -f test/Dockerfile -t astro-bun-test . && docker run --rm astro-bun-test"
   },
   "peerDependencies": {
-    "astro": "^7.5.0"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "astro": "7.5.2",
+    "astro": "7.5.3",
     "typescript": "7.0.2"
   },
   "publishConfig": {
