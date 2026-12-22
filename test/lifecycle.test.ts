@@ -105,6 +105,12 @@ describe("requests and errors", () => {
       log.indexOf("listening on"),
     );
   });
+
+  test("a rejection a page module leaves as it loads is logged, and the server starts all the same", async () => {
+    expect(server.log()).toContain("Unhandled rejection\n");
+    expect(server.log()).toContain("rejected while loading");
+    expect(await read(`${server.origin}/slow?ms=0`)).toBe("done after 0 ms");
+  });
 });
 
 describe("startup and shutdown", () => {

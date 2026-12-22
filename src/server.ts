@@ -11,11 +11,25 @@ import { loadStatic } from "./static.js";
 
 setGetEnv((key) => process.env[key]);
 
+const autostart = process.env.ASTRO_BUN_AUTOSTART !== "disabled";
 const app = createApp({ streaming: config.streaming });
 // The destination the app configured (a JSON logger, for one), resolved before the first line.
 await app.getLogger();
 const logger = app.adapterLogger;
 const domains = app.getAllowedDomains() ?? [];
+
+/** The URL of the request a render is for, so a rejection it leaves unhandled names it, as in Astro's Node adapter. */
+const rendering = new AsyncLocalStorage<string>();
+
+// A rejection nothing handled is logged, not fatal: one bad promise does not take every request down. Set before the page modules load, since one may leave a rejection as it does.
+if (autostart)
+  process.on("unhandledRejection", (reason) => {
+    const url = rendering.getStore();
+    logger.error(
+      `Unhandled rejection${url === undefined ? "" : ` while rendering ${url}`}\n${describe(reason)}`,
+    );
+  });
+
 // Every page module now rather than on its first request: no request waits for an import, and none runs under a request's AsyncLocalStorage, whose store Bun can lose during a dynamic import (oven-sh/bun#32693). A page that fails to load is logged; its requests fail as they would have.
 if (config.preload)
   for (const result of await Promise.allSettled(
@@ -41,9 +55,6 @@ if (statics.unlisted > 0)
   );
 /** The static files' routes, for an app that runs its own `Bun.serve`. */
 export const routes = statics.routes;
-
-/** The URL of the request a render is for, so a rejection it leaves unhandled names it, as in Astro's Node adapter. */
-const rendering = new AsyncLocalStorage<string>();
 
 /** Background work a render hands over, such as a cache provider's write: a shutdown waits for it. */
 const pending = new Set<Promise<unknown>>();
@@ -129,7 +140,7 @@ function describe(error: unknown): string {
     : String(error);
 }
 
-if (process.env.ASTRO_BUN_AUTOSTART !== "disabled") start();
+if (autostart) start();
 
 function start(): void {
   const port =
@@ -163,14 +174,6 @@ function start(): void {
     process.exit(1);
   }
   logger.info(`Server listening on ${server.url}`);
-
-  // A rejection nothing handled is logged, not fatal: one bad promise does not take every request down.
-  process.on("unhandledRejection", (reason) => {
-    const url = rendering.getStore();
-    logger.error(
-      `Unhandled rejection${url === undefined ? "" : ` while rendering ${url}`}\n${describe(reason)}`,
-    );
-  });
 
   let stopping = false;
   const stop = async () => {
