@@ -203,7 +203,7 @@ bun({
 });
 ```
 
-The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server.port`. `ASTRO_BUN_AUTOSTART=disabled` for composition. An option is added only when a real case needs it.
+The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server.port`; an empty `PORT` counts as none, as in Astro's Node adapter. `ASTRO_BUN_AUTOSTART=disabled` for composition. An option is added only when a real case needs it.
 
 ## Astro internals used
 
@@ -219,7 +219,7 @@ The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server
   - `midstream`: a page failing after it started streaming ends unfinished and is logged once as a JSON `error` record, which Bun prints too; the server keeps answering.
   - `unstreamed`: with `streaming: false`, a page and the 500 page rendered for a thrown error are each sent whole, with their `Content-Length` (withastro/astro#18860, fixed in 7.5.0). Both await 50 ms: Bun sends a stream that has already ended with a `Content-Length` (measured on Bun 1.4.5 and 1.5.0), so a page with nothing to wait for shows no difference.
   - `static`, `static-base`, `static-file`: encodings, 304 and HEAD on hashed files; names with `@`, accents, spaces, and `%`; `.well-known` and dotfiles; traversal attempts over raw TCP; POST to a static path; config redirects; a video's ranges; `base` with `trailingSlash: "always"` from disk with Range, and the redirect to a page whose name is not ASCII; `build.format: "file"` with `trailingSlash: "never"`; a file another integration writes at build:done; a file copied in after the build; the `static` build compiled with `bun compile` and run from a directory without it.
-  - `lifecycle`: event streams past the idle timeout, 413, client aborts, unhandled rejections with their request (an endpoint, and a component that renders while the page streams), default sessions, preload, also of a page module that leaves a rejection, a port in use; on Linux and macOS, `SIGTERM` draining, `shutdownTimeout`, and a second signal.
+  - `lifecycle`: event streams past the idle timeout, 413, client aborts, unhandled rejections with their request (an endpoint, and a component that renders while the page streams), default sessions, preload, also of a page module that leaves a rejection, an empty `PORT`, a port in use; on Linux and macOS, `SIGTERM` draining, `shutdownTimeout`, and a second signal.
   - `compose`: an app's own `Bun.serve` with the static routes, Astro's handler, its own route, and a WebSocket; `astro preview` with the CLI on Node, its server ending with the CLI, and a preview whose port another server holds exiting 1.
 - `bun run test:linux` runs the suite on Linux from any OS; CI runs it on Ubuntu.
 

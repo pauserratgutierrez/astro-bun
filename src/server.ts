@@ -143,8 +143,8 @@ function describe(error: unknown): string {
 if (autostart) start();
 
 function start(): void {
-  const port =
-    process.env.PORT === undefined ? config.port : Number(process.env.PORT);
+  // An empty PORT counts as none, as in Astro's Node adapter: Bun would read it as 0, any free port.
+  const port = process.env.PORT ? Number(process.env.PORT) : config.port;
   const hostname =
     process.env.HOST ??
     (config.host === true

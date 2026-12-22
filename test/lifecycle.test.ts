@@ -114,6 +114,14 @@ describe("requests and errors", () => {
 });
 
 describe("startup and shutdown", () => {
+  test("an empty PORT counts as none: the server takes the port of the Astro config", async () => {
+    const launched = launch(root, { PORT: "" });
+    // It listens on Astro's default port, or says that another server holds it.
+    await until(() => launched.log().includes("127.0.0.1:4321"));
+    launched.signal("SIGKILL");
+    await launched.exited;
+  });
+
   test("a server whose port is taken exits 1 and says why", async () => {
     const second = launch(root, { PORT: String(server.port) });
     expect(await second.exited).toBe(1);

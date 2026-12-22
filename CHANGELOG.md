@@ -5,6 +5,7 @@
 - A static file's 200 is made once and cloned for each request: against 0.6.0, the handler takes less than half the time for a 200 and a little over half for a 304, in less memory.
 - With `trailingSlash` `always` or `never`, the redirect to a prerendered page's own URL percent-encodes its `Location`. For a page named `日本語` it answered 500, and for one named `café` or `100%` it sent a malformed URL.
 - A promise that a page module leaves rejected as it loads is logged, as any other unhandled rejection is. With `preload`, on by default, it ended the server right after it started.
+- An empty `PORT` counts as none, as in Astro's Node adapter: the server listens on the port of the Astro config, where it took any free one.
 
 ## 0.6.0
 
