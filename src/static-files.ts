@@ -13,12 +13,11 @@ export const STATIC_MANIFEST = `${STATIC_DIR}/manifest.json`;
 /** The directory of the compressed copies of the client files. */
 export const COMPRESSED_DIR = `${STATIC_DIR}/compressed`;
 
-export type Encoding = "br" | "zstd" | "gzip";
+export type Encoding = "br" | "gzip";
 
 /** The file name suffix of each encoding's copy. */
 export const SUFFIX: Record<Encoding, string> = {
   br: ".br",
-  zstd: ".zst",
   gzip: ".gz",
 };
 

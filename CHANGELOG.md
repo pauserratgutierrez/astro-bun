@@ -2,6 +2,7 @@
 
 ## 0.7.0
 
+- The build writes Brotli and gzip copies of text files, and no zstd ones. Browsers get what they got: each one that takes zstd takes Brotli, whose copy is smaller. A client that takes zstd and not Brotli now gets gzip, or the file uncompressed if it takes no gzip either. The static files take less memory and disk.
 - A static file's 200 is made once and cloned for each request: against 0.6.0, the handler takes less than half the time for a 200 and a little over half for a 304, in less memory.
 - With `trailingSlash` `always` or `never`, the redirect to a prerendered page's own URL percent-encodes its `Location`. For a page named `日本語` it answered 500, and for one named `café` or `100%` it sent a malformed URL.
 - A promise that a page module leaves rejected as it loads is logged, as any other unhandled rejection is. With `preload`, on by default, it ended the server right after it started.

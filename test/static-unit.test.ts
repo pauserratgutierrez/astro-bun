@@ -91,7 +91,6 @@ describe("choose", () => {
   // From the smallest to the file itself, as the server sorts them.
   const variants = [
     { encoding: "br" },
-    { encoding: "zstd" },
     { encoding: "gzip" },
     { encoding: undefined },
   ] as const;
@@ -101,14 +100,15 @@ describe("choose", () => {
     expect(pick(null)).toBeUndefined();
     expect(pick("identity")).toBeUndefined();
     expect(pick("gzip, deflate, br, zstd")).toBe("br");
-    expect(pick("gzip, zstd")).toBe("zstd");
+    expect(pick("gzip, zstd")).toBe("gzip");
+    expect(pick("zstd")).toBeUndefined();
     expect(pick("GZIP")).toBe("gzip");
   });
 
   test("q=0 refuses an encoding, and * takes the rest", () => {
     expect(pick("br;q=0, gzip")).toBe("gzip");
     expect(pick("*")).toBe("br");
-    expect(pick("*, br;q=0")).toBe("zstd");
+    expect(pick("*, br;q=0")).toBe("gzip");
     expect(pick("br;q=0.5")).toBe("br");
   });
 });

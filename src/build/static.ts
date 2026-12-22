@@ -27,10 +27,9 @@ const MAX_RATIO = 0.9;
 const CONCURRENCY = 8;
 
 const brotli = promisify(zlib.brotliCompress);
-const zstd = promisify(zlib.zstdCompress);
 const gzip = promisify(zlib.gzip);
 
-// Each at its highest level: a file is compressed once, at build time.
+// Each at its highest level: a file is compressed once, at build time. No zstd: a browser that takes it takes Brotli, whose copy is smaller.
 const COMPRESS: Record<Encoding, (data: Buffer) => Promise<Buffer>> = {
   br: (data) =>
     brotli(data, {
@@ -40,8 +39,6 @@ const COMPRESS: Record<Encoding, (data: Buffer) => Promise<Buffer>> = {
         [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length,
       },
     }),
-  zstd: (data) =>
-    zstd(data, { params: { [zlib.constants.ZSTD_c_compressionLevel]: 19 } }),
   gzip: (data) => gzip(data, { level: zlib.constants.Z_BEST_COMPRESSION }),
 };
 

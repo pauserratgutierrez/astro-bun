@@ -55,8 +55,6 @@ const get = (
 // A response's bytes sit on a plain ArrayBuffer; Bun's decompressors are typed for exactly that.
 const DECODE = {
   br: (bytes: Uint8Array) => new Uint8Array(brotliDecompressSync(bytes)),
-  zstd: (bytes: Uint8Array) =>
-    Bun.zstdDecompressSync(bytes as Uint8Array<ArrayBuffer>),
   gzip: (bytes: Uint8Array) => Bun.gunzipSync(bytes as Uint8Array<ArrayBuffer>),
 };
 
@@ -65,7 +63,7 @@ describe("a hashed build file", () => {
     manifest.files.find(
       (file) =>
         /^_astro\/.+\.js$/.test(file.path) &&
-        Object.keys(file.encodings).length === 3,
+        Object.keys(file.encodings).length === 2,
     )!;
   const original = () =>
     Bun.file(join(root, "dist/client", script().path)).bytes();
@@ -86,7 +84,7 @@ describe("a hashed build file", () => {
   });
 
   test("is sent in each encoding a client accepts, the smallest when it accepts several", async () => {
-    for (const encoding of ["br", "zstd", "gzip"] as const) {
+    for (const encoding of ["br", "gzip"] as const) {
       const response = await get(site, `/${script().path}`, {
         "Accept-Encoding": encoding,
       });
@@ -224,7 +222,7 @@ describe("public files", () => {
 
   test("text files have their compressed copies written beside the server, not among the client files", () => {
     const notes = manifest.files.find((file) => file.path === "notes.txt")!;
-    expect(Object.keys(notes.encodings).sort()).toEqual(["br", "gzip", "zstd"]);
+    expect(Object.keys(notes.encodings).sort()).toEqual(["br", "gzip"]);
     expect(
       existsSync(join(root, "dist/server/static/compressed/notes.txt.br")),
     ).toBe(true);
@@ -235,7 +233,7 @@ describe("public files", () => {
 describe("files written after Astro's own build", () => {
   test("a file another integration writes when the build is done is listed and compressed", async () => {
     const late = manifest.files.find((file) => file.path === "late.txt")!;
-    expect(Object.keys(late.encodings).sort()).toEqual(["br", "gzip", "zstd"]);
+    expect(Object.keys(late.encodings).sort()).toEqual(["br", "gzip"]);
     const response = await get(site, "/late.txt", { "Accept-Encoding": "br" });
     expect(response.headers.get("content-encoding")).toBe("br");
     expect(

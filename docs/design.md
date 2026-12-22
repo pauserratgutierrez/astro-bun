@@ -84,7 +84,7 @@ Astro puts the adapter first among the integrations, so its own `astro:build:don
 
 1. Lists `dist/client`, leaving out dotfiles except `/.well-known/`.
 2. Records each file's size, content hash (the base of its ETags), and whether it is under `build.assets` (cached for a year).
-3. Compresses text files of 512 bytes or more once, at the highest levels (Brotli 11, zstd 19, gzip 9: Node has zstd since 22.15, below Astro's minimum), and keeps a copy only when it saves at least 10%. Copies go to `dist/server/static/compressed/`, so the client directory keeps only what the build put there. With the Astro CLI on Bun 1.5 this step is much faster: a 1.4 MB script took 107 ms at Brotli 11 against 2,688 ms on Node 26 (zstd 19: 72 against 591 ms), and the copies came out within about 1% of Node's sizes.
+3. Compresses text files of 512 bytes or more once, at the highest levels (Brotli 11, gzip 9), and keeps a copy only when it saves at least 10%. There is no zstd copy: a browser that takes zstd takes Brotli, and over 697 files (the 200 of a real app's build, 452 of up to 300 KB, and 45 of up to 6 MB, among them scripts, source maps, JSON, fonts, and WebAssembly) zstd 19 was never smaller than Brotli 11. Copies go to `dist/server/static/compressed/`, so the client directory keeps only what the build put there. With the Astro CLI on Bun 1.5 this step is much faster: a 1.4 MB script took 107 ms at Brotli 11 against 2,688 ms on Node 26, and the copies came out within about 1% of Node's sizes.
 4. Writes `dist/server/static/manifest.json`. The manifest and the copies share `dist/server/static/`, so [`bun compile`](#one-executable) embeds both with one `--asset`.
 
 ### Runtime: static files
@@ -103,7 +103,7 @@ Measured on Bun 1.4.4 and again on 1.5.0: a route key matches the request's raw 
 
 Video and audio stay on disk whatever their size: Bun answers a Range (206, 416, `If-Range`) for a file, and sends bytes in memory whole with a 200 (measured on Bun 1.5.0), while [Safari needs ranges](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/CreatingVideoforSafarioniPhone/CreatingVideoforSafarioniPhone.html) to play them.
 
-A file in memory is a `Blob`: `new Response()` shares a Blob, but copies a `Uint8Array` on each call. The handler's 200 is made by the first request for each copy, and every request gets its `clone()`, which shares the body and answers the same on the wire (status, headers, Range, `If-Range`, and HEAD compared, from memory and from disk). Each `Accept-Encoding` value is parsed once, and up to 64 are kept. Measured in one process on Bun 1.4.4, against 0.2.0: a 100 KB file sent uncompressed went from 21 µs to 2 µs per request, its smallest compressed copy from 4.0 to 2.3 µs, and a 304 from 3.8 to 3.0 µs. Measured the same way on Bun 1.5.0, against 0.6.0, the clone took the handler from 1.07 to 0.40 µs for a compressed copy, from 0.79 to 0.31 µs for the file itself, and from 1.10 to 0.62 µs for a 304; over HTTP that is within the noise of the measurement. With 5,000 files and their 12,000 copies the heap is 42.2 MiB once the server starts, 43.5 when a browser has asked for every file, and 47.6 when every copy has been asked for, against 46.8 in 0.6.0; making every 200 at startup took 50.9.
+A file in memory is a `Blob`: `new Response()` shares a Blob, but copies a `Uint8Array` on each call. The handler's 200 is made by the first request for each copy, and every request gets its `clone()`, which shares the body and answers the same on the wire (status, headers, Range, `If-Range`, and HEAD compared, from memory and from disk). Each `Accept-Encoding` value is parsed once, and up to 64 are kept. Measured in one process on Bun 1.4.4, against 0.2.0: a 100 KB file sent uncompressed went from 21 µs to 2 µs per request, its smallest compressed copy from 4.0 to 2.3 µs, and a 304 from 3.8 to 3.0 µs. Measured the same way on Bun 1.5.0, against 0.6.0, the clone took the handler from 1.07 to 0.40 µs for a compressed copy, from 0.79 to 0.31 µs for the file itself, and from 1.10 to 0.62 µs for a 304; over HTTP that is within the noise of the measurement. With 5,000 files and their 8,000 copies the heap is 36.6 MiB once the server starts, 38.0 when a browser has asked for every file, and 40.7 when every copy has been asked for, against 46.8 in 0.6.0, whose zstd copies took 3.6; making every 200 at startup took 4 to 9 more.
 
 ### Runtime: a request Astro renders
 
@@ -198,7 +198,7 @@ bun({
   shutdownTimeout?: number; // 8000 (ms)
   streaming?: boolean; // true
   preload?: boolean; // true: load every page module at startup
-  precompress?: boolean; // true: Brotli, zstd, and gzip copies of text files at build time
+  precompress?: boolean; // true: Brotli and gzip copies of text files at build time
   staticMemoryBudget?: number; // 64 MiB: bytes of static files kept in memory, smallest first
 });
 ```

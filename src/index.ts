@@ -8,7 +8,7 @@ import { writeStaticManifest } from "./build/static.js";
 
 export interface Options {
   /**
-   * Whether the build writes Brotli, zstd, and gzip copies of text files, at their highest levels, for the server to send to the clients that accept them.
+   * Whether the build writes Brotli and gzip copies of text files, at their highest levels, for the server to send to the clients that accept them.
    * @default true
    */
   precompress?: boolean;
