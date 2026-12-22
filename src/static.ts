@@ -96,7 +96,9 @@ export async function loadStatic(
   const byPath = new Map<string, Serve>();
   for (const route of routes) {
     const serve =
-      "file" in route ? prepared[route.file]!.serve : redirect(route.redirect);
+      "file" in route
+        ? prepared[route.file]!.serve
+        : redirect(encodePath(route.redirect));
     byPath.set(route.url, serve);
     const key = routeKey(route.url);
     if (key !== undefined)
@@ -257,10 +259,16 @@ export function etagMatches(header: string, etag: string): boolean {
 }
 
 /**
- * The `routes` key for a decoded URL path: each segment percent-encoded as a browser sends it. None for a path Bun would read as a pattern: a segment that starts with `:` is a parameter and `*` a wildcard, so that file is answered through `find`.
+ * The `routes` key for a decoded URL path. None for a path Bun would read as a pattern: a segment that starts with `:` is a parameter and `*` a wildcard, so that file is answered through `find`.
  */
 export function routeKey(url: string): string | undefined {
-  const key = url
+  const key = encodePath(url);
+  return key.includes("*") || key.includes("/:") ? undefined : key;
+}
+
+/** A decoded URL path with each segment percent-encoded as a browser sends it. */
+function encodePath(url: string): string {
+  return url
     .split("/")
     .map((segment) =>
       encodeURIComponent(segment).replace(
@@ -269,5 +277,4 @@ export function routeKey(url: string): string | undefined {
       ),
     )
     .join("/");
-  return key.includes("*") || key.includes("/:") ? undefined : key;
 }

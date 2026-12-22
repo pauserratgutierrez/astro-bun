@@ -297,6 +297,16 @@ describe("base, trailingSlash always, and files read from disk", () => {
     );
   });
 
+  test("a redirect to a page whose name is not ASCII percent-encodes it", async () => {
+    const page = "/docs/%E6%97%A5%E6%9C%AC%E8%AA%9E";
+    const bare = await get(based, `${page}?x=1`);
+    expect(bare.status).toBe(301);
+    expect(bare.headers.get("location")).toBe(`${page}/?x=1`);
+    expect(await (await get(based, `${page}/`)).text()).toContain(
+      "Prerendered page with a Japanese name",
+    );
+  });
+
   test("a file on disk is sent compressed, as a range, and answers 304", async () => {
     const original = await Bun.file(join(root, "public/notes.txt")).bytes();
     const brotli = await get(based, "/docs/notes.txt", {
