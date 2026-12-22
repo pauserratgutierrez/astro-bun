@@ -111,7 +111,7 @@ A file in memory is a `Blob`: `new Response()` shares a Blob, but copies a `Uint
 fetch(request, server)
   host valid for allowedDomains (with the validated X-Forwarded-Proto)?
     yes: the request as it is, no new Request
-    no:  new Request(`http://localhost:${port}${pathAndQuery}`, request)
+    no:  new Request(`http://localhost:${port}${pathAndQuery}`, request); with a body, its method, headers, body, and signal instead of request
   clientAddress = forwarded client when the host validated, else server.requestIP(request)
   route = app.match(request, true); a prerendered page or endpoint is matched again with app.match(request)
   response = await app.render(request, { addCookieHeader: true, clientAddress, routeData: route, prerenderedErrorPageFetch, waitUntil }),
@@ -119,6 +119,8 @@ fetch(request, server)
   a text/event-stream response: server.timeout(request, 0)
   return response
 ```
+
+A request with no body moves to localhost as `new Request(url, request)`, which took 2 to 3% off a light endpoint's whole render. One with a body does not: Bun splits the body in two and keeps in memory what the half nobody reads holds, 322 MiB at the peak of a 300 MiB upload against 34 MiB (measured on Bun 1.5.0).
 
 An error is a plain-text 500, logged through `adapterLogger`; a client that already left (`request.signal.aborted`) is not logged as one. The `error` handler of `Bun.serve` never returns a stack.
 

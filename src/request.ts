@@ -139,10 +139,16 @@ export function pathAndQuery(url: string): string {
 
 /** The same request at another origin. */
 function onLocalhost(request: Request, origin: string): Request {
-  return new Request(origin + pathAndQuery(request.url), {
-    method: request.method,
-    headers: request.headers,
-    body: request.body,
-    signal: request.signal,
-  });
+  return new Request(
+    origin + pathAndQuery(request.url),
+    // Copying the request itself costs less, but Bun then splits a body in two and keeps in memory what the half nobody reads holds.
+    request.body === null
+      ? request
+      : {
+          method: request.method,
+          headers: request.headers,
+          body: request.body,
+          signal: request.signal,
+        },
+  );
 }
