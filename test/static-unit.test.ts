@@ -88,11 +88,12 @@ describe("routeKey", () => {
 });
 
 describe("choose", () => {
+  // From the smallest to the file itself, as the server sorts them.
   const variants = [
-    { encoding: undefined, size: 1000 },
-    { encoding: "br", size: 300 },
-    { encoding: "zstd", size: 320 },
-    { encoding: "gzip", size: 400 },
+    { encoding: "br" },
+    { encoding: "zstd" },
+    { encoding: "gzip" },
+    { encoding: undefined },
   ] as const;
   const pick = (header: string | null) => choose(header, variants).encoding;
 

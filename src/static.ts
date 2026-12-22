@@ -127,9 +127,10 @@ interface Variant {
   encoding: Encoding | undefined;
   size: number;
   etag: string;
-  headers: Record<string, string>;
-  /** The bytes in memory, or the file on disk. A Blob: `new Response()` shares it, but copies a Uint8Array each time. */
+  /** The bytes in memory, or the file on disk. A Blob: a Response shares it, but copies a Uint8Array. */
   body: Blob;
+  /** The answer with the file, made once: a request gets a clone, which shares the bytes and costs less than a new Response with its headers. */
+  ok: Response;
 }
 
 async function prepare(
@@ -162,27 +163,27 @@ async function prepare(
       };
       if (sources.length > 1) headers.Vary = "Accept-Encoding";
       if (encoding !== undefined) headers["Content-Encoding"] = encoding;
-      return { encoding, size, etag, headers, body };
+      const ok = new Response(body, { headers });
+      return { encoding, size, etag, body, ok };
     }),
   );
   const identity = variants[0]!;
+  // Smallest first, as `choose` takes them. A copy is kept only when it is smaller than the file, which stays last.
+  variants.sort((a, b) => a.size - b.size);
   const serve: Serve = (request) => {
     // A range is of the file itself, never of a compressed copy.
     const variant = request.headers.has("range")
       ? identity
       : choose(request.headers.get("accept-encoding"), variants);
     const tags = request.headers.get("if-none-match");
-    if (tags !== null && etagMatches(tags, variant.etag))
-      return new Response(null, { status: 304, headers: variant.headers });
-    return new Response(variant.body, { headers: variant.headers });
+    return tags !== null && etagMatches(tags, variant.etag)
+      ? new Response(null, { status: 304, headers: variant.ok.headers })
+      : variant.ok.clone();
   };
   return {
     serve,
     // A file in memory with nothing to choose is a static response: Bun answers it, its 304, and HEAD without running JavaScript.
-    route:
-      variants.length === 1 && inMemory
-        ? new Response(identity.body, { headers: identity.headers })
-        : serve,
+    route: variants.length === 1 && inMemory ? identity.ok.clone() : serve,
     plain: () =>
       new Response(identity.body, { headers: { "Content-Type": type } }),
   };
@@ -200,21 +201,15 @@ function redirect(location: string): Serve {
   };
 }
 
-/** The variant to send: the smallest compressed copy the client accepts, else the file itself. */
-export function choose<
-  T extends { encoding: Encoding | undefined; size: number },
->(acceptEncoding: string | null, variants: readonly T[]): T {
-  let best = variants[0]!;
-  if (acceptEncoding === null || variants.length === 1) return best;
+/** The variant to send, from the smallest to the file itself: the first compressed copy the client accepts, else the file. */
+export function choose<T extends { encoding: Encoding | undefined }>(
+  acceptEncoding: string | null,
+  variants: readonly T[],
+): T {
+  const file = variants[variants.length - 1]!;
+  if (acceptEncoding === null || variants.length === 1) return file;
   const accepts = acceptance(acceptEncoding);
-  for (const variant of variants)
-    if (
-      variant.encoding !== undefined &&
-      variant.size < best.size &&
-      accepts(variant.encoding)
-    )
-      best = variant;
-  return best;
+  return variants.find(({ encoding }) => encoding && accepts(encoding)) ?? file;
 }
 
 // A server sees few Accept-Encoding values, about one per browser: each is parsed once. The bound keeps a client that makes them up from growing it.
