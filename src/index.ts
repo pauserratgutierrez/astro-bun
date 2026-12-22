@@ -13,7 +13,7 @@ export interface Options {
    */
   precompress?: boolean;
   /**
-   * Bytes of static files, compressed copies included, the server keeps in memory, smallest files first. The rest is read from disk on each request.
+   * Bytes of static files, compressed copies included, the server keeps in memory, smallest files first. The rest, and all video and audio, are read from disk on each request.
    * @default 64 MiB
    */
   staticMemoryBudget?: number;

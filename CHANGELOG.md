@@ -3,6 +3,7 @@
 ## 0.6.0
 
 - Requires Astro 7.5.3 or later, for a security fix. With earlier versions and Astro's default config, a slash added to an action's URL (`/_actions/admin.deleteUser/`) stayed in the `action.name` that middleware reads while `admin.deleteUser` ran, which bypassed a check on the name.
+- Video and audio files are read from disk whatever their size, so they answer byte ranges with 206, which Safari needs to play them. In memory they were sent whole, with a 200, whatever range was asked for.
 
 ## 0.5.0
 

@@ -145,6 +145,24 @@ describe("public files", () => {
     expect(unchanged.status).toBe(304);
   });
 
+  test("a video is sent in the range a player asks for, however small it is", async () => {
+    const whole = await get(site, "/clip.mp4");
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get("content-type")).toBe("video/mp4");
+    expect(await whole.text()).toBe("0123456789\n");
+    const range = await get(site, "/clip.mp4", { Range: "bytes=2-5" });
+    expect(range.status).toBe(206);
+    expect(range.headers.get("content-range")).toBe("bytes 2-5/11");
+    expect(await range.text()).toBe("2345");
+    // A player that holds part of an older version gets the new one whole.
+    const changed = await get(site, "/clip.mp4", {
+      Range: "bytes=2-5",
+      "If-Range": '"another version"',
+    });
+    expect(changed.status).toBe(200);
+    expect(await changed.text()).toBe("0123456789\n");
+  });
+
   test("a method other than GET and HEAD goes to Astro", async () => {
     const response = await get(
       site,
@@ -370,7 +388,7 @@ describe("one executable from bun compile", () => {
     rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
   });
 
-  test("serves pages, compressed copies, a redirect, and the 404 page from what it embeds", async () => {
+  test("serves pages, compressed copies, a range of a video, a redirect, and the 404 page from what it embeds", async () => {
     expect(await (await get(compiled, "/about")).text()).toContain(
       "Prerendered about page",
     );
@@ -382,6 +400,9 @@ describe("one executable from bun compile", () => {
     expect(DECODE.br(await notes.bytes())).toEqual(
       await Bun.file(join(root, "public/notes.txt")).bytes(),
     );
+    const video = await get(compiled, "/clip.mp4", { Range: "bytes=2-5" });
+    expect(video.status).toBe(206);
+    expect(await video.text()).toBe("2345");
     expect((await get(compiled, "/old")).headers.get("location")).toBe(
       "/about",
     );
