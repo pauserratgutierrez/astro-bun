@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- A static file's 200 is made once and cloned for each request: against 0.6.0, the handler takes less than half the time for a 200 and a little over half for a 304, in less memory.
+
 ## 0.6.0
 
 - Requires Astro 7.5.3 or later, for a security fix. With earlier versions and Astro's default config, a slash added to an action's URL (`/_actions/admin.deleteUser/`) stayed in the `action.name` that middleware reads while `admin.deleteUser` ran, which bypassed a check on the name.

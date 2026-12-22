@@ -129,8 +129,8 @@ interface Variant {
   etag: string;
   /** The bytes in memory, or the file on disk. A Blob: a Response shares it, but copies a Uint8Array. */
   body: Blob;
-  /** The answer with the file, made once: a request gets a clone, which shares the bytes and costs less than a new Response with its headers. */
-  ok: Response;
+  /** The 200 with it, made by the first request for it, since most copies are never asked for. Each request gets a clone, which shares the bytes and costs less than a new Response with its headers. */
+  ok?: Response;
 }
 
 async function prepare(
@@ -139,7 +139,6 @@ async function prepare(
   serverDir: string,
   inMemory: boolean,
 ) {
-  const type = Bun.file(file.path).type;
   const sources: [Encoding | undefined, string, number][] = [
     [undefined, join(clientDir, file.path), file.size],
     ...(Object.entries(file.encodings) as [Encoding, number][]).map(
@@ -151,21 +150,14 @@ async function prepare(
     ),
   ];
   const variants = await Promise.all(
-    sources.map(async ([encoding, path, size]): Promise<Variant> => {
-      const body = inMemory
+    sources.map(async ([encoding, path, size]): Promise<Variant> => ({
+      encoding,
+      size,
+      etag: `"${file.hash}${encoding === undefined ? "" : `-${encoding}`}"`,
+      body: inMemory
         ? new Blob([await Bun.file(path).bytes()])
-        : Bun.file(path);
-      const etag = `"${file.hash}${encoding === undefined ? "" : `-${encoding}`}"`;
-      const headers: Record<string, string> = {
-        "Content-Type": type,
-        "Cache-Control": file.immutable ? IMMUTABLE : REVALIDATE,
-        ETag: etag,
-      };
-      if (sources.length > 1) headers.Vary = "Accept-Encoding";
-      if (encoding !== undefined) headers["Content-Encoding"] = encoding;
-      const ok = new Response(body, { headers });
-      return { encoding, size, etag, body, ok };
-    }),
+        : Bun.file(path),
+    })),
   );
   const identity = variants[0]!;
   // Smallest first, as `choose` takes them. A copy is kept only when it is smaller than the file, which stays last.
@@ -175,18 +167,34 @@ async function prepare(
     const variant = request.headers.has("range")
       ? identity
       : choose(request.headers.get("accept-encoding"), variants);
+    const ok = (variant.ok ??= answer(file, variant));
     const tags = request.headers.get("if-none-match");
     return tags !== null && etagMatches(tags, variant.etag)
-      ? new Response(null, { status: 304, headers: variant.ok.headers })
-      : variant.ok.clone();
+      ? new Response(null, { status: 304, headers: ok.headers })
+      : ok.clone();
   };
   return {
     serve,
     // A file in memory with nothing to choose is a static response: Bun answers it, its 304, and HEAD without running JavaScript.
-    route: variants.length === 1 && inMemory ? identity.ok.clone() : serve,
+    route: variants.length === 1 && inMemory ? answer(file, identity) : serve,
     plain: () =>
-      new Response(identity.body, { headers: { "Content-Type": type } }),
+      new Response(identity.body, {
+        headers: { "Content-Type": Bun.file(file.path).type },
+      }),
   };
+}
+
+/** The 200 with one variant of a file. */
+function answer(file: StaticFile, variant: Variant): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": Bun.file(file.path).type,
+    "Cache-Control": file.immutable ? IMMUTABLE : REVALIDATE,
+    ETag: variant.etag,
+  };
+  if (Object.keys(file.encodings).length > 0) headers.Vary = "Accept-Encoding";
+  if (variant.encoding !== undefined)
+    headers["Content-Encoding"] = variant.encoding;
+  return new Response(variant.body, { headers });
 }
 
 function redirect(location: string): Serve {
