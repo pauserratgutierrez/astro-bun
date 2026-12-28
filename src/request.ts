@@ -40,14 +40,26 @@ export function forAstro(
     hostTrusted = host !== undefined && admits(domains, hostProtocol, host);
     proxied = hostTrusted || forwarded !== undefined;
   }
+  const trusted = hostTrusted
+    ? request
+    : onLocalhost(request, `${scheme}://localhost:${server.port}`);
   return {
-    request: hostTrusted
-      ? request
-      : onLocalhost(request, `${scheme}://localhost:${server.port}`),
+    request: request.method === "HEAD" ? abortable(trusted) : trusted,
     clientAddress:
       (proxied ? first(headers.get("x-forwarded-for")) : undefined) ??
       server.requestIP(request)?.address,
   };
+}
+
+/**
+ * The same request, with a signal Astro can abort too, through a function left on it as its Node adapter does. Astro answers a HEAD from an endpoint's GET and since 7.5.4 cancels the body, aborting the signal first: a GET that stops only on `request.signal` would otherwise go on writing to a closed stream, which from a timer ends the process.
+ */
+function abortable(request: Request): Request {
+  const controller = new AbortController();
+  const signal = AbortSignal.any([request.signal, controller.signal]);
+  return Object.assign(new Request(request, { signal }), {
+    [Symbol.for("astro.abortRequest")]: () => controller.abort(),
+  });
 }
 
 /** The first value of a header that proxies join with commas. */

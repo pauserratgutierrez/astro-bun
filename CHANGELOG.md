@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Requires Astro 7.5.4 or later, which the fix below relies on. It also escapes the attributes of `<astro-island>`, and no longer renders data with an `astro:jsx` property as HTML.
+- A HEAD that Astro answers from an endpoint's `GET` aborts `request.signal`, as with Astro's Node adapter, so what the `GET` started stops. With Astro 7.5.4 and earlier versions of the adapter, one HEAD to an event stream that clears its timer only on that signal ended the server.
+
 ## 0.7.0
 
 - The build writes Brotli and gzip copies of text files, and no zstd ones. Browsers get what they got: each one that takes zstd takes Brotli, whose copy is smaller. A client that takes zstd and not Brotli now gets gzip, or the file uncompressed if it takes no gzip either. The static files take less memory and disk.

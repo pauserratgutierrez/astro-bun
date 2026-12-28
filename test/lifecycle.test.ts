@@ -62,6 +62,15 @@ describe("requests and errors", () => {
     expect(server.log()).not.toContain("Could not render");
   });
 
+  test("a HEAD that Astro answers from an endpoint's GET aborts the request's signal, so what the GET started stops", async () => {
+    const before = await read(`${server.origin}/aborted`);
+    const head = await fetch(`${server.origin}/hang`, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await read(`${server.origin}/aborted`)).toBe(
+      String(Number(before) + 1),
+    );
+  });
+
   test("an unhandled rejection is logged with the request it came from, and the server keeps answering", async () => {
     expect(await (await fetch(`${server.origin}/reject`)).text()).toBe(
       "answered",
