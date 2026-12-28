@@ -11,7 +11,7 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "types"],
   // Each fixture is an Astro project, which `astro build` compiles without checking its types: nothing typechecks the fixtures.
   "exclude": ["test/fixtures"]
 }

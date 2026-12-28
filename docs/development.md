@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-- Bun 1.5.0: the install, the formatter (`bun fmt`), the typecheck, the tests, and the servers the tests start.
+- Bun 1.5.0: the install, the formatter (`bun fmt`), the typecheck (`bun check`), the package's build (`bun build`), the tests, and the servers the tests start.
 - Node, in a version Astro supports (CI uses 26.15.0): the tests build each fixture with the Astro CLI on Node, as an app builds.
 - Docker, for the suite on Linux from another OS.
 

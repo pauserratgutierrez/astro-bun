@@ -9,7 +9,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # astro, typescript, and @types/bun: a new Astro or Bun is tested here before users meet it.
+  # astro and @types/bun: a new Astro or Bun is tested here before users meet it.
   - package-ecosystem: bun
     directory: /
     schedule:

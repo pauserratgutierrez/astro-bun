@@ -71,6 +71,8 @@ src/
   request.ts        host validation, client address
   preview.ts        astro preview, in the CLI's process: runs the server on Bun beside it
   preview-child.ts  the server as preview runs it, ending when the CLI does
+types/
+  virtual.d.ts      the type of `virtual:astro-bun:config`; outside src/, whose every file the build writes to dist/
 test/
   *.test.ts         bun test, unit and fixture suites
   fixtures/         small Astro projects, built with the Astro CLI on Node
