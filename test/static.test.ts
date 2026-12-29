@@ -161,6 +161,19 @@ describe("public files", () => {
     expect(await changed.text()).toBe("0123456789\n");
   });
 
+  test("a file no page loads whole, such as an archive of map tiles, is sent in the range asked for", async () => {
+    const range = await get(site, "/tiles.pmtiles", { Range: "bytes=2-5" });
+    expect(range.status).toBe(206);
+    expect(await range.text()).toBe("2345");
+  });
+
+  test("text says it is UTF-8, whatever its extension", async () => {
+    const response = await get(site, "/gu%C3%ADa.md");
+    expect(response.headers.get("content-type")).toBe(
+      "text/markdown;charset=utf-8",
+    );
+  });
+
   test("a method other than GET and HEAD goes to Astro", async () => {
     const response = await get(
       site,

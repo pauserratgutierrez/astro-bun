@@ -13,9 +13,9 @@ import {
   type StaticFile,
 } from "./static-files.js";
 
-// Text formats that compress well; images, woff2, and video are compressed already.
+// Formats that compress well; most images, woff2, and video are compressed already.
 const COMPRESSIBLE =
-  /\.(?:html?|css|[cm]?js|json|map|svg|xml|txt|md|csv|webmanifest|wasm|ttf|otf|eot)$/i;
+  /\.(?:html?|css|[cm]?js|(?:geo)?json|map|svg|xml|txt|md|csv|vtt|webmanifest|wasm|ttf|otf|eot|ico)$/i;
 // Below this a compressed copy saves less than a packet.
 const MIN_SIZE = 512;
 // A copy is kept only when it is at most this share of the file.

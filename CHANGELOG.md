@@ -4,13 +4,19 @@
 
 Changes to check when upgrading:
 
+- PDFs, archives, map tiles, and files of a type Bun does not know are read from disk, as video and audio are, so they answer byte ranges with 206. In memory they were sent whole, which broke PMTiles maps and resumed downloads.
 - The files under `dist/server/static/` changed their names and format: deploy that directory together with the server.
 
 Fixes:
 
 - A locale's own prerendered 404 or 500 page (`src/pages/es/404.astro`) is sent for a path of that locale, where the root's page was.
 - A path with a repeated slash (`/docs//logo.png`) reaches the static file, as with Astro's Node adapter, and a percent-encoded `base` no longer makes every static file answer 404. Nor does a `build.serverEntry` in a directory of its own (`bin/start.mjs`).
+- Markdown, YAML, CSV, captions, and calendar files say they are UTF-8.
 - Behind Caddy's `encode`, a client that takes gzip and not Brotli gets its 304s.
+
+Faster and smaller:
+
+- `.ico`, `.geojson`, and `.vtt` files get compressed copies.
 
 ## 0.8.0
 

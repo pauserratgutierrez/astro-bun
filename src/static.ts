@@ -32,11 +32,11 @@ export interface StaticFiles {
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const REVALIDATE = "no-cache";
 
-// Players ask for these by range, which Bun answers for a file on disk and not for bytes in memory.
-const MEDIA = /^(?:video|audio)\//;
+// What a page loads whole. The rest (video, audio, PDFs, archives, map tiles) is asked for by range, which Bun answers for a file on disk and not for bytes in memory.
+const WHOLE = /^(?:text|image|font|model)\/|[/+](?:json|xml|wasm)\b/;
 
 /**
- * Prepares a route for each file in the client directory: the smallest files first into memory, within `budget` bytes counting their compressed copies, the rest, and all video and audio, from disk.
+ * Prepares a route for each file in the client directory: the smallest files a page loads whole into memory first, within `budget` bytes counting their compressed copies, and the rest from disk.
  * The files on disk are the ones served. The build's manifest gives their hashes and compressed copies; a file it does not list, written by a later integration or after the build, is hashed here and served as it is.
  */
 export async function loadStatic(
@@ -71,7 +71,7 @@ export async function loadStatic(
   const inMemory = new Set<StaticFile>();
   let used = 0;
   for (const file of files.toSorted((a, b) => weight(a) - weight(b))) {
-    if (MEDIA.test(Bun.file(file.path).type)) continue;
+    if (!WHOLE.test(Bun.file(file.path).type)) continue;
     if ((used += weight(file)) > budget) break;
     inMemory.add(file);
   }
@@ -152,7 +152,11 @@ async function prepare(
   const answer = ({ encoding, etag, body }: Variant) =>
     new Response(body, {
       headers: {
-        "Content-Type": Bun.file(file.path).type,
+        // Bun leaves the charset out of some text, such as Markdown, which a browser then reads as windows-1252.
+        "Content-Type": Bun.file(file.path).type.replace(
+          /^text\/[^;]+$/,
+          "$&;charset=utf-8",
+        ),
         "Cache-Control": file.path.startsWith(`${assetsDir}/`)
           ? IMMUTABLE
           : REVALIDATE,
