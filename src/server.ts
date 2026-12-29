@@ -77,6 +77,8 @@ export async function handler(
   request: Request,
   server: Server<unknown>,
 ): Promise<Response> {
+  // Bun takes the target of a CONNECT for its URL, whatever Host says: `CONNECT http:evil.example/` would choose the origin, and a 200 would promise a tunnel. Node's server refuses it too.
+  if (request.method === "CONNECT") return new Response(null, { status: 501 });
   if (request.method === "GET" || request.method === "HEAD") {
     const target = pathAndQuery(request.url);
     const query = target.indexOf("?");

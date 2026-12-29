@@ -6,6 +6,7 @@ Changes to check when upgrading:
 
 - PDFs, archives, map tiles, and files of a type Bun does not know are read from disk, as video and audio are, so they answer byte ranges with 206. In memory they were sent whole, which broke PMTiles maps and resumed downloads.
 - A directory in `dist/client` that the server cannot read ends the build or the start with the error. It used to answer 404 for every static file and log nothing.
+- A `CONNECT` request gets 501. Bun takes its target for the request URL, so on a server reached directly it could choose the origin of `Astro.url`, past `security.allowedDomains`.
 - The files under `dist/server/static/` changed their names and format: deploy that directory together with the server.
 
 Fixes:

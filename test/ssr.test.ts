@@ -156,6 +156,16 @@ describe("host and client address", () => {
     );
   });
 
+  test("refuses a CONNECT, whose target Bun takes for the URL", async () => {
+    for (const target of ["http:evil.example/", "evil.example:443", "/"]) {
+      const answer = await raw(
+        server.port,
+        `CONNECT ${target} HTTP/1.1\r\nHost: plain.example\r\nConnection: close\r\n\r\n`,
+      );
+      expect(answer, target).toEqual({ status: 501, body: "" });
+    }
+  });
+
   test("passes the body through when the request moves to localhost", async () => {
     const response = await fetch(`${server.origin}/echo`, {
       method: "POST",
