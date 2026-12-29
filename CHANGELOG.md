@@ -9,6 +9,7 @@ Changes to check when upgrading:
 - A directory in `dist/client` that the server cannot read ends the build or the start with the error. It used to answer 404 for every static file and log nothing.
 - A `CONNECT` request gets 501. Bun takes its target for the request URL, so on a server reached directly it could choose the origin of `Astro.url`, past `security.allowedDomains`.
 - The files under `dist/server/static/` changed their names and format: deploy that directory together with the server.
+- In an app's own `Bun.serve`, an unhandled rejection is logged and does not end the process, as with Astro's Node adapter. One that a page left ended the whole server, and one left as a page module loaded ended it right after it started. The app's own rejections are no longer fatal either: to end on one, add an `unhandledRejection` listener that exits.
 
 Fixes:
 

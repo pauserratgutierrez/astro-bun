@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { build, launch, type Running, start, until } from "./helpers.js";
+import { build, launch, run, type Running, start, until } from "./helpers.js";
 
 // Signals reach a process's handlers on Linux and macOS; on Windows a kill ends the process at once.
 const signals = process.platform !== "win32";
@@ -109,6 +109,35 @@ describe("requests and errors", () => {
     expect(server.log()).toContain("Unhandled rejection\n");
     expect(server.log()).toContain("rejected while loading");
     expect(await read(`${server.origin}/slow?ms=0`)).toBe("done after 0 ms");
+  });
+
+  test("in an app's own Bun.serve too, a rejection a page leaves, as it loads or on a request, is logged and ends nothing", async () => {
+    const own = await start(root, {}, join(import.meta.dir, "own-server.ts"));
+    try {
+      expect(own.log()).toContain("rejected while loading");
+      expect(await read(`${own.origin}/reject`)).toBe("answered");
+      await until(() => own.log().includes("rejected on purpose"));
+      expect(own.log()).toContain(
+        `Unhandled rejection while rendering http://localhost:${own.port}/reject`,
+      );
+      expect(await read(`${own.origin}/slow?ms=0`)).toBe("done after 0 ms");
+    } finally {
+      await own.stop();
+    }
+  });
+
+  test("an app whose start fails in a promise nothing awaits exits 1", async () => {
+    const app = run(
+      [
+        process.execPath,
+        "-e",
+        'import("./dist/server/entry.mjs").then(() => { throw new Error("no database"); });',
+      ],
+      root,
+      { ASTRO_BUN_AUTOSTART: "disabled" },
+    );
+    expect(await app.exited).toBe(1);
+    await until(() => app.log().includes("Error: no database"));
   });
 });
 

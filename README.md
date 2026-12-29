@@ -103,7 +103,7 @@ HOST=0.0.0.0 PORT=4321 ./app
 
 ## Your own Bun.serve
 
-With `ASTRO_BUN_AUTOSTART=disabled`, the built entry starts nothing and exports what the server is made of, for an app that adds routes or WebSockets of its own. The server is then the app's: the adapter's `idleTimeout`, `maxRequestBodySize`, and `shutdownTimeout` do not apply to it, and the app handles `SIGTERM` (`await server.stop()` lets the responses in flight finish). An unhandled rejection ends the process when nothing listens for it.
+With `ASTRO_BUN_AUTOSTART=disabled`, the built entry starts nothing and exports what the server is made of, for an app that adds routes or WebSockets of its own. The server is then the app's: the adapter's `idleTimeout`, `maxRequestBodySize`, and `shutdownTimeout` do not apply to it, and the app handles `SIGTERM` (`await server.stop()` lets the responses in flight finish). Once the entry is imported, an unhandled rejection is logged and does not end the process, whether a page or the app's own code left it; to end on one, add an `unhandledRejection` listener that exits.
 
 ```js
 process.env.ASTRO_BUN_AUTOSTART = "disabled";

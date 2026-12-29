@@ -27,14 +27,15 @@ const domains = app.getAllowedDomains() ?? [];
 /** The URL of the request a render is for, so a rejection it leaves unhandled names it, as in Astro's Node adapter. */
 const rendering = new AsyncLocalStorage<string>();
 
-// A rejection nothing handled is logged, not fatal: one bad promise does not take every request down. Set before the page modules load, since one may leave a rejection as it does.
-if (autostart)
-  process.on("unhandledRejection", (reason) => {
-    const url = rendering.getStore();
-    logger.error(
-      `Unhandled rejection${url === undefined ? "" : ` while rendering ${url}`}\n${describe(reason)}`,
-    );
-  });
+// A rejection nothing handled is logged, not fatal, in an app's own Bun.serve too: one bad promise does not take every request down. Set before the page modules load, since one may leave a rejection as it does.
+process.on("unhandledRejection", (reason) => {
+  const url = rendering.getStore();
+  // Outside a render it may be the app's start that failed: a process that then ends by itself exits 1, as with Astro's Node adapter.
+  if (url === undefined) process.exitCode = 1;
+  logger.error(
+    `Unhandled rejection${url === undefined ? "" : ` while rendering ${url}`}\n${describe(reason)}`,
+  );
+});
 
 // Every page module now rather than on its first request, and kept: no request waits for an import, which costs Bun a few µs even of a module already loaded, and none runs under a request's AsyncLocalStorage, whose store Bun can lose during a dynamic import (oven-sh/bun#32693). A page that fails to load is logged; its requests fail as they would have.
 const { pageMap } = app.manifest;
