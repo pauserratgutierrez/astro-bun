@@ -111,5 +111,5 @@ test("etagMatches compares weakly, in a list, and takes *", () => {
   expect(etagMatches('W/"a"', '"a"')).toBe(true);
   expect(etagMatches('"b", "a"', '"a"')).toBe(true);
   expect(etagMatches("*", '"a"')).toBe(true);
-  expect(etagMatches('"a-br"', '"a"')).toBe(false);
+  expect(etagMatches('"a.br"', '"a"')).toBe(false);
 });

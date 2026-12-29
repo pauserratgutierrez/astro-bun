@@ -151,7 +151,8 @@ async function prepare(
       );
       return {
         encoding,
-        etag: `"${file.hash}${encoding === undefined ? "" : `-${encoding}`}"`,
+        // Not `-gzip`: Caddy's `encode` strips that suffix, its own, from If-None-Match.
+        etag: `"${file.hash}${encoding === undefined ? "" : `.${encoding}`}"`,
         body: inMemory ? new Blob([await body.bytes()]) : body,
       };
     }),

@@ -90,7 +90,7 @@ describe("a hashed build file", () => {
       });
       expect(response.headers.get("content-encoding")).toBe(encoding);
       expect(response.headers.get("etag")).toBe(
-        `"${script().hash}-${encoding}"`,
+        `"${script().hash}.${encoding}"`,
       );
       expect(DECODE[encoding](await response.bytes())).toEqual(
         await original(),
@@ -110,7 +110,7 @@ describe("a hashed build file", () => {
   });
 
   test("answers 304 to the ETag of the copy it would send, and HEAD with no body", async () => {
-    const tag = `"${script().hash}-gzip"`;
+    const tag = `"${script().hash}.gzip"`;
     const unchanged = await get(site, `/${script().path}`, {
       "Accept-Encoding": "gzip",
       "If-None-Match": tag,
