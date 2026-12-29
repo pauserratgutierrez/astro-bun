@@ -134,10 +134,9 @@ function internalError(): Response {
   });
 }
 
+/** An error with its stack, which Bun leaves empty in some of its own, such as a timeout's, or whatever else was thrown. */
 function describe(error: unknown): string {
-  return error instanceof Error
-    ? (error.stack ?? error.message)
-    : String(error);
+  return (error instanceof Error && error.stack) || String(error);
 }
 
 if (autostart) await start();
