@@ -18,6 +18,7 @@ Fixes:
 
 Faster and smaller:
 
+- An executable from `bun compile` no longer copies its static files to the heap: 49 MiB instead of 81 with 20 MiB of images.
 - `.ico`, `.geojson`, and `.vtt` files get compressed copies.
 
 ## 0.8.0
