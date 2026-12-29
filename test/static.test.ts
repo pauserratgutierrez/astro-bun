@@ -276,6 +276,12 @@ describe("pages", () => {
     expect(await (await get(site, "/")).text()).toContain("On demand");
   });
 
+  test("a page that throws gets the prerendered 500 page", async () => {
+    const response = await get(site, "/throw");
+    expect(response.status).toBe(500);
+    expect(await response.text()).toContain("Prerendered server-error page");
+  });
+
   test("a redirect from the config is answered", async () => {
     const response = await get(site, "/old");
     expect(response.status).toBe(301);
@@ -304,6 +310,20 @@ describe("base, trailingSlash always, and files read from disk", () => {
     expect(await (await get(based, "/about/")).text()).not.toContain(
       "Prerendered about page",
     );
+  });
+
+  test("an unknown path gets the prerendered 404 page of its locale, without the caching headers of the page's own URL", async () => {
+    for (const [path, text] of [
+      ["/docs/nowhere/", "<p>Prerendered not-found page</p>"],
+      ["/docs/es/nowhere/", "not-found page in Spanish"],
+    ] as const) {
+      const response = await get(based, path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBeNull();
+      expect(response.headers.get("etag")).toBeNull();
+      expect(response.headers.get("vary")).toBeNull();
+      expect(await response.text()).toContain(text);
+    }
   });
 
   test("a redirect to a page whose name is not ASCII percent-encodes it", async () => {

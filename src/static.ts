@@ -15,8 +15,6 @@ type Serve = (request: Request) => Response;
 /** What a path answers with. */
 interface Answer {
   serve: Serve;
-  /** The file alone, unencoded. */
-  plain?: () => Response;
   /** A file in memory with nothing to choose is a static response: Bun answers it, its 304, and HEAD without running JavaScript. */
   route?: Response;
 }
@@ -26,8 +24,6 @@ export interface StaticFiles {
   routes: Record<string, { GET: Response | Serve }>;
   /** The answer for a path the routes did not match as written: another percent-encoding, repeated slashes, or a name `routes` cannot hold. */
   find(path: string): Serve | undefined;
-  /** A prerendered 404 or 500 page, as Astro asks for it: the page alone, unencoded. */
-  errorPage(status: "404" | "500"): Response | undefined;
   /** Files on disk the build's manifest did not list, written after it: served, uncompressed. */
   unlisted: number;
 }
@@ -101,13 +97,8 @@ export async function loadStatic(
     const key = routeKey(url);
     if (key !== undefined) routes[key] = { GET: route ?? serve };
   }
-  const byFile = new Map(paths.map((path, i) => [path, prepared[i]!]));
   return {
     routes,
-    errorPage: (status) =>
-      (
-        byFile.get(`${status}.html`) ?? byFile.get(`${status}/index.html`)
-      )?.plain?.(),
     find(path) {
       try {
         if (path.includes("%")) path = decodeURIComponent(path);
@@ -183,10 +174,6 @@ async function prepare(
   };
   return {
     serve,
-    plain: () =>
-      new Response(identity.body, {
-        headers: { "Content-Type": Bun.file(file.path).type },
-      }),
     route: variants.length === 1 && inMemory ? answer(identity) : undefined,
   };
 }

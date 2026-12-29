@@ -58,15 +58,18 @@ function waitUntil(promise: Promise<unknown>): void {
   );
 }
 
-const ERROR_PAGE = /\/(404|500)(?:\.html|\/index\.html)$/;
-
-/** A prerendered 404 or 500 page from the static files: Astro would otherwise fetch it over HTTP from the server itself. */
+/** The prerendered 404 or 500 page Astro asks for, a locale's own among them, from the static files: Astro would otherwise fetch it over HTTP from the server itself. */
 async function prerenderedErrorPage(url: string): Promise<Response> {
-  const status = ERROR_PAGE.exec(new URL(url).pathname)?.[1] as
-    "404" | "500" | undefined;
-  return (
-    (status && statics.errorPage(status)) || new Response(null, { status: 404 })
-  );
+  const { pathname } = new URL(url);
+  const file =
+    statics.find(pathname) ??
+    // The `preserve` format writes 404/index.astro to 404/index.html, and Astro asks for 404.html.
+    statics.find(pathname.replace(/\.html$/, "/index.html"));
+  const page = file?.(new Request(url)) ?? new Response();
+  // The page without the caching of its own URL; Astro sets the status.
+  for (const name of ["Cache-Control", "ETag", "Vary"])
+    page.headers.delete(name);
+  return page;
 }
 
 /** Answers what the static routes did not: a static file whose path came written another way, else Astro. */
