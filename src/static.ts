@@ -24,7 +24,7 @@ export interface StaticFiles {
   routes: Record<string, { GET: Response | Serve }>;
   /** The answer for a path the routes did not match as written: another percent-encoding, repeated slashes, or a name `routes` cannot hold. */
   find(path: string): Serve | undefined;
-  /** Files on disk the build's manifest did not list, written after it: served, uncompressed. */
+  /** Files on disk the build's manifest did not list as they are, written after it: served, uncompressed. */
   unlisted: number;
 }
 
@@ -37,7 +37,7 @@ const WHOLE = /^(?:text|image|font|model)\/|[/+](?:json|xml|wasm)\b/;
 
 /**
  * Prepares a route for each file in the client directory: the smallest files a page loads whole into memory first, within `budget` bytes counting their compressed copies, and the rest from disk.
- * The files on disk are the ones served. The build's manifest gives their hashes and compressed copies; a file it does not list, written by a later integration or after the build, is hashed here and served as it is.
+ * The files on disk are the ones served. The build's manifest gives their hashes and compressed copies; a file it does not list, or lists with another size, was written after it: it is hashed here and served as it is.
  */
 export async function loadStatic(
   app: SSRManifest,
@@ -55,9 +55,10 @@ export async function loadStatic(
   const files = await Promise.all(
     paths.map(async (path): Promise<StaticFile> => {
       const file = known.get(path);
-      if (file !== undefined) return file;
+      const onDisk = Bun.file(join(clientDir, path));
+      if (file?.size === onDisk.size) return file;
       unlisted++;
-      const data = await Bun.file(join(clientDir, path)).bytes();
+      const data = await onDisk.bytes();
       return {
         path,
         size: data.length,

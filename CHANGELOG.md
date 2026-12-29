@@ -10,6 +10,7 @@ Changes to check when upgrading:
 Fixes:
 
 - A locale's own prerendered 404 or 500 page (`src/pages/es/404.astro`) is sent for a path of that locale, where the root's page was.
+- A file edited after the build, as by a container's entrypoint that fills in a placeholder, is sent as it is now. Browsers got its old compressed copy, and 304 to its old ETag. An edit that keeps the file's size is still not seen.
 - A path with a repeated slash (`/docs//logo.png`) reaches the static file, as with Astro's Node adapter, and a percent-encoded `base` no longer makes every static file answer 404. Nor does a `build.serverEntry` in a directory of its own (`bin/start.mjs`).
 - Markdown, YAML, CSV, captions, and calendar files say they are UTF-8.
 - Two builds of the same source write the same static manifest.

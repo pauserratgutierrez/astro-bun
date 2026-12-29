@@ -27,6 +27,11 @@ beforeAll(async () => {
     join(root, "dist/client/post-build.txt"),
     "Copied in after the build.\n",
   );
+  // As a container's entrypoint that fills in a placeholder would.
+  const config = Bun.file(join(root, "dist/client/config.js"));
+  await config.write(
+    (await config.text()).replace("__API__", "https://api.example.com"),
+  );
   [site, based, fileFormat] = await Promise.all([
     start(roots[0]),
     start(roots[1]),
@@ -275,7 +280,18 @@ describe("files written after Astro's own build", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-encoding")).toBeNull();
     expect(await response.text()).toBe("Copied in after the build.\n");
-    expect(site.log()).toContain("sent uncompressed: 1");
+    expect(site.log()).toContain("sent uncompressed: 2");
+  });
+
+  test("a file edited after the build is sent as it is now, not from its copies nor with its old ETag", async () => {
+    const built = manifest.find((file) => file.path === "config.js")!;
+    expect(Object.keys(built.encodings)).toEqual(["br", "gzip"]);
+    const response = await get(site, "/config.js", {
+      "Accept-Encoding": "br",
+      "If-None-Match": `"${built.hash}.br", "${built.hash}"`,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("https://api.example.com");
   });
 });
 
