@@ -308,6 +308,15 @@ describe("pages", () => {
     expect(await (await get(site, "/")).text()).toContain("On demand");
   });
 
+  test("a path a prerendered route matches but did not generate goes to the next on-demand route", async () => {
+    expect(await (await get(site, "/items/one")).text()).toContain(
+      "Prerendered item",
+    );
+    expect(await (await get(site, "/items/two")).text()).toBe(
+      "On-demand item two",
+    );
+  });
+
   test("a page that throws gets the prerendered 500 page", async () => {
     const response = await get(site, "/throw");
     expect(response.status).toBe(500);

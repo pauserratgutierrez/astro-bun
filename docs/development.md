@@ -18,7 +18,7 @@
 | Test                 | `bun run test`       |
 | Test on Linux, as CI | `bun run test:linux` |
 
-`bun run test` builds the package first: each fixture imports the adapter from `dist/`.
+`bun run test` builds the package first: each fixture imports the adapter from `dist/`. The test files run in parallel, and a test or a hook has 120 s unless it sets its own time: Bun's 5 is short for a server that starts on a busy machine.
 
 `bun run test:linux` builds [test/Dockerfile](../test/Dockerfile) (Node's image with Bun's binary, dependencies installed for Linux) and runs the suite in it. Tests of signals skip on Windows, where a kill ends a process without running its handlers; they run on Linux and macOS.
 

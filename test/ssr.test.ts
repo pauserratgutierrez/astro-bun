@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { build, raw, start, type Running } from "./helpers.js";
+import { build, raw, start, until, type Running } from "./helpers.js";
 
 let server: Running;
 
@@ -90,6 +90,30 @@ describe("rendering", () => {
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("Prerendered not-found page");
   });
+});
+
+test("a page that fails after it started streaming ends the connection unfinished, so no client or cache takes it for whole, and is logged once, as an error record of the configured logger, and by Bun", async () => {
+  const response = await fetch(`${server.origin}/midstream`);
+  expect(response.status).toBe(200);
+  await expect(response.text()).rejects.toThrow();
+  const lines = (start: string) =>
+    server
+      .log()
+      .split("\n")
+      .filter(
+        (line) =>
+          line.startsWith(start) &&
+          line.includes("upstream failed after the head was sent"),
+      );
+  const records = () => lines("{");
+  // Bun 1.5 prints a body that fails after its head was sent on its own, past every handler the app has.
+  const printed = () => lines("error: ");
+  await until(() => records().length > 0 && printed().length > 0);
+  // The server keeps answering; a second report would have arrived by then.
+  expect((await fetch(`${server.origin}/nowhere`)).status).toBe(404);
+  expect(records()).toHaveLength(1);
+  expect(JSON.parse(records()[0]!)).toMatchObject({ level: "error" });
+  expect(printed()).toHaveLength(1);
 });
 
 describe("host and client address", () => {

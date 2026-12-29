@@ -1,9 +1,10 @@
-import { defineConfig, envField } from "astro/config";
+import { defineConfig, envField, logHandlers } from "astro/config";
 import bun from "../../../dist/index.js";
 
 export default defineConfig({
   output: "server",
   adapter: bun(),
+  logger: logHandlers.json(),
   security: {
     allowedDomains: [
       { hostname: "app.example", protocol: "https" },

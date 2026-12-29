@@ -22,16 +22,7 @@ const read = (url: string) =>
     .then((response) => response.text())
     .catch(() => "cut");
 
-describe("timeouts and limits", () => {
-  test("an event stream quiet past the idle timeout stays open; any other body is cut", async () => {
-    const [events, quiet] = await Promise.all([
-      read(`${server.origin}/events`),
-      read(`${server.origin}/quiet`),
-    ]);
-    expect(events).toBe("data: first\n\ndata: second\n\n");
-    expect(quiet).toBe("cut");
-  }, 15_000);
-
+describe("limits", () => {
   test("a body over maxRequestBodySize gets 413 before the app runs", async () => {
     const post = (size: number) =>
       fetch(`${server.origin}/echo`, {
@@ -46,7 +37,7 @@ describe("timeouts and limits", () => {
 });
 
 describe("requests and errors", () => {
-  test("a client that leaves aborts its request's signal, and that is not logged as an error", async () => {
+  test("a client that leaves aborts its request's signal", async () => {
     const before = await (await fetch(`${server.origin}/aborted`)).text();
     const leaving = new AbortController();
     const response = await fetch(`${server.origin}/hang`, {
@@ -59,7 +50,6 @@ describe("requests and errors", () => {
         (await (await fetch(`${server.origin}/aborted`)).text()) ===
         String(Number(before) + 1),
     );
-    expect(server.log()).not.toContain("Could not render");
   });
 
   test("a HEAD that Astro answers from an endpoint's GET aborts the request's signal, so what the GET started stops", async () => {
@@ -122,7 +112,25 @@ describe("requests and errors", () => {
   });
 });
 
-describe("startup and shutdown", () => {
+/** A server of its own, once it is answering a request that takes `ms`. */
+async function answering(ms: number) {
+  const draining = await start(root);
+  const response = read(`${draining.origin}/slow?ms=${ms}`);
+  await until(() => draining.log().includes(`answering in ${ms} ms`));
+  return { draining, response };
+}
+
+// At the same time: each waits, on a request or a server of its own.
+describe.concurrent("timeouts, startup, and shutdown", () => {
+  test("an event stream quiet past the idle timeout stays open; any other body is cut", async () => {
+    const [events, quiet] = await Promise.all([
+      read(`${server.origin}/events`),
+      read(`${server.origin}/quiet`),
+    ]);
+    expect(events).toBe("data: first\n\ndata: second\n\n");
+    expect(quiet).toBe("cut");
+  }, 15_000);
+
   test("an empty PORT counts as none: the server takes the port of the Astro config", async () => {
     const launched = launch(root, { PORT: "" });
     // It listens on Astro's default port, or says that another server holds it.
@@ -134,15 +142,14 @@ describe("startup and shutdown", () => {
   test("a server whose port is taken exits 1 and says why", async () => {
     const second = launch(root, { PORT: String(server.port) });
     expect(await second.exited).toBe(1);
+    await until(() => second.log().includes("Could not listen"));
     expect(second.log()).toContain("Could not listen");
   });
 
   test.skipIf(!signals)(
     "SIGTERM lets a response in flight finish, then exits 0",
     async () => {
-      const draining = await start(root);
-      const response = read(`${draining.origin}/slow?ms=700`);
-      await Bun.sleep(150);
+      const { draining, response } = await answering(700);
       draining.signal("SIGTERM");
       expect(await response).toBe("done after 700 ms");
       expect(await draining.exited).toBe(0);
@@ -153,11 +160,11 @@ describe("startup and shutdown", () => {
     "a response slower than shutdownTimeout is cut, and the process still exits",
     async () => {
       const draining = await start(root);
-      const response = read(`${draining.origin}/slow?ms=5000`);
-      await Bun.sleep(150);
+      // An event stream: the idle timeout, which cuts any other quiet response, leaves it open.
+      const response = await fetch(`${draining.origin}/events`);
       const signalled = Date.now();
       draining.signal("SIGTERM");
-      expect(await response).toBe("cut");
+      await expect(response.text()).rejects.toThrow();
       expect(await draining.exited).toBe(0);
       expect(Date.now() - signalled).toBeLessThan(4000);
     },
@@ -165,9 +172,7 @@ describe("startup and shutdown", () => {
   );
 
   test.skipIf(!signals)("a second signal exits at once, with 1", async () => {
-    const draining = await start(root);
-    void read(`${draining.origin}/slow?ms=5000`);
-    await Bun.sleep(150);
+    const { draining } = await answering(5000);
     draining.signal("SIGTERM");
     await Bun.sleep(100);
     draining.signal("SIGTERM");

@@ -1,0 +1,9 @@
+---
+export const prerender = true;
+export const getStaticPaths = () => [{ params: { id: "one" } }];
+---
+
+<html lang="en">
+  <head><title>One</title></head>
+  <body><h1>Prerendered item</h1></body>
+</html>
