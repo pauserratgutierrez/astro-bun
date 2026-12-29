@@ -9,12 +9,9 @@ import {
   type Encoding,
   hashOf,
   listFiles,
-  STATIC_DIR,
   STATIC_MANIFEST,
   type StaticFile,
-  type StaticManifest,
-  SUFFIX,
-} from "../static-files.js";
+} from "./static-files.js";
 
 // Text formats that compress well; images, woff2, and video are compressed already.
 const COMPRESSIBLE =
@@ -42,20 +39,14 @@ const COMPRESS: Record<Encoding, (data: Buffer) => Promise<Buffer>> = {
   gzip: (data) => gzip(data, { level: zlib.constants.Z_BEST_COMPRESSION }),
 };
 
-export interface StaticBuild {
-  client: URL;
-  server: URL;
-  /** `build.assets`: the directory of hashed files. */
-  assets: string;
-  precompress: boolean;
-}
-
 /** Hashes the client files, compresses the text ones into the server directory, and writes the manifest the server reads at startup. */
 export async function writeStaticManifest(
-  build: StaticBuild,
-): Promise<StaticManifest> {
-  const client = fileURLToPath(build.client);
-  const server = fileURLToPath(build.server);
+  clientDir: URL,
+  serverDir: URL,
+  precompress: boolean,
+): Promise<StaticFile[]> {
+  const client = fileURLToPath(clientDir);
+  const server = fileURLToPath(serverDir);
   const paths = await listFiles(client);
   const files: StaticFile[] = [];
   let next = 0;
@@ -68,25 +59,24 @@ export async function writeStaticManifest(
         path,
         size: data.length,
         hash: hashOf(data),
-        immutable: path.startsWith(`${build.assets}/`),
-        encodings: build.precompress
-          ? await compress(data, path, join(server, COMPRESSED_DIR, path))
+        encodings: precompress
+          ? await compress(data, path, join(server, COMPRESSED_DIR))
           : {},
       };
     }
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, work));
-  const manifest: StaticManifest = { files };
-  await mkdir(join(server, STATIC_DIR), { recursive: true });
-  await writeFile(join(server, STATIC_MANIFEST), JSON.stringify(manifest));
-  return manifest;
+  const manifest = join(server, STATIC_MANIFEST);
+  await mkdir(dirname(manifest), { recursive: true });
+  await writeFile(manifest, JSON.stringify(files));
+  return files;
 }
 
-/** Writes each encoding worth keeping beside `target`, and returns their sizes. */
+/** Writes a file's copy in each encoding worth keeping, and returns their sizes. */
 async function compress(
   data: Buffer,
   path: string,
-  target: string,
+  dir: string,
 ): Promise<Partial<Record<Encoding, number>>> {
   if (data.length < MIN_SIZE || !COMPRESSIBLE.test(path)) return {};
   const kept: Partial<Record<Encoding, number>> = {};
@@ -94,8 +84,9 @@ async function compress(
     (Object.keys(COMPRESS) as Encoding[]).map(async (encoding) => {
       const compressed = await COMPRESS[encoding](data);
       if (compressed.length > data.length * MAX_RATIO) return;
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target + SUFFIX[encoding], compressed);
+      const copy = join(dir, encoding, path);
+      await mkdir(dirname(copy), { recursive: true });
+      await writeFile(copy, compressed);
       kept[encoding] = compressed.length;
     }),
   );

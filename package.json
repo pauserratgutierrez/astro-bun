@@ -36,7 +36,7 @@
     "bun": ">=1.5.0"
   },
   "scripts": {
-    "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bun build --no-bundle --dts --root src --outdir dist src/*.ts src/build/*.ts",
+    "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bun build --no-bundle --dts --root src --outdir dist src/*.ts",
     "check": "bun check --no-script",
     "test": "bun run build && bun test",
     "prepublishOnly": "bun run build",

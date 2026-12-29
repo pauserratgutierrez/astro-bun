@@ -1,40 +1,35 @@
 import { join } from "node:path";
-import type { AstroConfig } from "astro";
+import { fileURLToPath } from "node:url";
+import type { SSRManifest } from "astro";
 import {
   COMPRESSED_DIR,
   type Encoding,
   hashOf,
   listFiles,
-  routesFor,
   STATIC_MANIFEST,
   type StaticFile,
-  type StaticManifest,
-  SUFFIX,
 } from "./static-files.js";
 
 type Serve = (request: Request) => Response;
 
-/** A `Bun.serve` route that answers GET (and HEAD from it) and leaves every other method to `fetch`. */
-export type StaticRoute = { GET: Response | Serve };
+/** What a path answers with. */
+interface Answer {
+  serve: Serve;
+  /** The file alone, unencoded. */
+  plain?: () => Response;
+  /** A file in memory with nothing to choose is a static response: Bun answers it, its 304, and HEAD without running JavaScript. */
+  route?: Response;
+}
 
 export interface StaticFiles {
-  /** For `Bun.serve`'s `routes`, by each path as a browser writes it. */
-  routes: Record<string, StaticRoute>;
-  /** The answer for a decoded path the routes did not match as written: another percent-encoding, or a name `routes` cannot hold. */
-  find(pathname: string): Serve | undefined;
+  /** For `Bun.serve`'s `routes`, by each path as a browser writes it: each answers GET (and HEAD from it) and leaves every other method to `fetch`. */
+  routes: Record<string, { GET: Response | Serve }>;
+  /** The answer for a path the routes did not match as written: another percent-encoding, or a name `routes` cannot hold. */
+  find(path: string): Serve | undefined;
   /** A prerendered 404 or 500 page, as Astro asks for it: the page alone, unencoded. */
   errorPage(status: "404" | "500"): Response | undefined;
   /** Files on disk the build's manifest did not list, written after it: served, uncompressed. */
   unlisted: number;
-}
-
-/** What decides a file's URLs and caching, from the app's manifest. */
-export interface Site {
-  base: string;
-  trailingSlash: AstroConfig["trailingSlash"];
-  format: AstroConfig["build"]["format"];
-  /** `build.assets`: the directory of hashed files. */
-  assets: string;
 }
 
 // Hashed build files never change at their URL; any other file is checked against its ETag on each use.
@@ -49,16 +44,16 @@ const MEDIA = /^(?:video|audio)\//;
  * The files on disk are the ones served. The build's manifest gives their hashes and compressed copies; a file it does not list, written by a later integration or after the build, is hashed here and served as it is.
  */
 export async function loadStatic(
-  clientDir: string,
-  serverDir: string,
+  app: SSRManifest,
   budget: number,
-  site: Site,
 ): Promise<StaticFiles> {
-  const manifestFile = Bun.file(join(serverDir, STATIC_MANIFEST));
-  const manifest: StaticManifest = (await manifestFile.exists())
-    ? await manifestFile.json()
-    : { files: [] };
-  const known = new Map(manifest.files.map((file) => [file.path, file]));
+  const clientDir = fileURLToPath(app.buildClientDir);
+  const serverDir = fileURLToPath(app.buildServerDir);
+  const manifest = Bun.file(join(serverDir, STATIC_MANIFEST));
+  const listed: StaticFile[] = (await manifest.exists())
+    ? await manifest.json()
+    : [];
+  const known = new Map(listed.map((file) => [file.path, file]));
   const paths = await listFiles(clientDir);
   let unlisted = 0;
   const files = await Promise.all(
@@ -71,63 +66,62 @@ export async function loadStatic(
         path,
         size: data.length,
         hash: hashOf(data),
-        immutable: path.startsWith(`${site.assets}/`),
         encodings: {},
       };
     }),
   );
-  const routes = routesFor(paths, site.base, site.trailingSlash, site.format);
-  const weight = (file: StaticFile) =>
-    Object.values(file.encodings).reduce((sum, size) => sum + size, file.size);
+  const weight = ({ size, encodings }: StaticFile) =>
+    size + (encodings.br ?? 0) + (encodings.gzip ?? 0);
   const inMemory = new Set<StaticFile>();
   let used = 0;
-  for (const file of [...files].sort((a, b) => weight(a) - weight(b))) {
+  for (const file of files.toSorted((a, b) => weight(a) - weight(b))) {
     if (MEDIA.test(Bun.file(file.path).type)) continue;
-    if (used + weight(file) > budget) break;
-    used += weight(file);
+    if ((used += weight(file)) > budget) break;
     inMemory.add(file);
   }
   const prepared = await Promise.all(
     files.map((file) =>
-      prepare(file, clientDir, serverDir, inMemory.has(file)),
+      prepare(file, clientDir, serverDir, inMemory.has(file), app.assetsDir),
     ),
   );
-  const byKey: Record<string, StaticRoute> = {};
+  const prefix = app.base.replace(/\/$/, "");
+  const routes: StaticFiles["routes"] = {};
   const byPath = new Map<string, Serve>();
-  for (const route of routes) {
-    const serve =
-      "file" in route
-        ? prepared[route.file]!.serve
-        : redirect(encodePath(route.redirect));
-    byPath.set(route.url, serve);
-    const key = routeKey(route.url);
-    if (key !== undefined)
-      byKey[key] = {
-        GET: "file" in route ? prepared[route.file]!.route : serve,
-      };
+  for (const [url, target] of routesFor(
+    paths,
+    prefix,
+    app.trailingSlash,
+    app.buildFormat,
+  )) {
+    const { serve, route }: Answer =
+      typeof target === "number"
+        ? prepared[target]!
+        : { serve: redirect(encodePath(target)) };
+    byPath.set(url, serve);
+    const key = routeKey(url);
+    if (key !== undefined) routes[key] = { GET: route ?? serve };
   }
-  const byFile = new Map(files.map((file, i) => [file.path, prepared[i]!]));
+  const byFile = new Map(paths.map((path, i) => [path, prepared[i]!]));
   return {
-    routes: byKey,
-    find(pathname) {
-      if (!pathname.includes("%")) return byPath.get(pathname);
-      try {
-        return byPath.get(decodeURIComponent(pathname));
-      } catch {
-        return undefined;
-      }
-    },
+    routes,
     errorPage: (status) =>
       (
         byFile.get(`${status}.html`) ?? byFile.get(`${status}/index.html`)
-      )?.plain(),
+      )?.plain?.(),
+    find(path) {
+      try {
+        if (path.includes("%")) path = decodeURIComponent(path);
+      } catch {
+        return undefined;
+      }
+      return byPath.get(path);
+    },
     unlisted,
   };
 }
 
 interface Variant {
   encoding: Encoding | undefined;
-  size: number;
   etag: string;
   /** The bytes in memory, or the file on disk. A Blob: a Response shares it, but copies a Uint8Array. */
   body: Blob;
@@ -140,36 +134,45 @@ async function prepare(
   clientDir: string,
   serverDir: string,
   inMemory: boolean,
-) {
-  const sources: [Encoding | undefined, string, number][] = [
-    [undefined, join(clientDir, file.path), file.size],
-    ...(Object.entries(file.encodings) as [Encoding, number][]).map(
-      ([encoding, size]): [Encoding, string, number] => [
-        encoding,
-        join(serverDir, COMPRESSED_DIR, file.path + SUFFIX[encoding]),
-        size,
-      ],
-    ),
-  ];
+  assetsDir: string,
+): Promise<Answer> {
+  // Smallest first, as `choose` takes them. A copy is kept only when it is smaller than the file, which goes last.
+  const encodings = (Object.entries(file.encodings) as [Encoding, number][])
+    .sort(([, a], [, b]) => a - b)
+    .map(([encoding]) => encoding);
   const variants = await Promise.all(
-    sources.map(async ([encoding, path, size]): Promise<Variant> => ({
-      encoding,
-      size,
-      etag: `"${file.hash}${encoding === undefined ? "" : `-${encoding}`}"`,
-      body: inMemory
-        ? new Blob([await Bun.file(path).bytes()])
-        : Bun.file(path),
-    })),
+    [...encodings, undefined].map(async (encoding): Promise<Variant> => {
+      const body = Bun.file(
+        encoding === undefined
+          ? join(clientDir, file.path)
+          : join(serverDir, COMPRESSED_DIR, encoding, file.path),
+      );
+      return {
+        encoding,
+        etag: `"${file.hash}${encoding === undefined ? "" : `-${encoding}`}"`,
+        body: inMemory ? new Blob([await body.bytes()]) : body,
+      };
+    }),
   );
-  const identity = variants[0]!;
-  // Smallest first, as `choose` takes them. A copy is kept only when it is smaller than the file, which stays last.
-  variants.sort((a, b) => a.size - b.size);
+  const identity = variants[variants.length - 1]!;
+  const answer = ({ encoding, etag, body }: Variant) =>
+    new Response(body, {
+      headers: {
+        "Content-Type": Bun.file(file.path).type,
+        "Cache-Control": file.path.startsWith(`${assetsDir}/`)
+          ? IMMUTABLE
+          : REVALIDATE,
+        ETag: etag,
+        ...(variants.length > 1 && { Vary: "Accept-Encoding" }),
+        ...(encoding && { "Content-Encoding": encoding }),
+      },
+    });
   const serve: Serve = (request) => {
     // A range is of the file itself, never of a compressed copy.
     const variant = request.headers.has("range")
       ? identity
       : choose(request.headers.get("accept-encoding"), variants);
-    const ok = (variant.ok ??= answer(file, variant));
+    const ok = (variant.ok ??= answer(variant));
     const tags = request.headers.get("if-none-match");
     return tags !== null && etagMatches(tags, variant.etag)
       ? new Response(null, { status: 304, headers: ok.headers })
@@ -177,26 +180,12 @@ async function prepare(
   };
   return {
     serve,
-    // A file in memory with nothing to choose is a static response: Bun answers it, its 304, and HEAD without running JavaScript.
-    route: variants.length === 1 && inMemory ? answer(file, identity) : serve,
     plain: () =>
       new Response(identity.body, {
         headers: { "Content-Type": Bun.file(file.path).type },
       }),
+    route: variants.length === 1 && inMemory ? answer(identity) : undefined,
   };
-}
-
-/** The 200 with one variant of a file. */
-function answer(file: StaticFile, variant: Variant): Response {
-  const headers: Record<string, string> = {
-    "Content-Type": Bun.file(file.path).type,
-    "Cache-Control": file.immutable ? IMMUTABLE : REVALIDATE,
-    ETag: variant.etag,
-  };
-  if (Object.keys(file.encodings).length > 0) headers.Vary = "Accept-Encoding";
-  if (variant.encoding !== undefined)
-    headers["Content-Encoding"] = variant.encoding;
-  return new Response(variant.body, { headers });
 }
 
 function redirect(location: string): Serve {
@@ -225,17 +214,10 @@ export function choose<T extends { encoding: Encoding | undefined }>(
 // A server sees few Accept-Encoding values, about one per browser: each is parsed once. The bound keeps a client that makes them up from growing it.
 const acceptances = new Map<string, (encoding: Encoding) => boolean>();
 
+/** Whether an Accept-Encoding header takes an encoding: listed (or `*`) with a q-value above 0. */
 function acceptance(header: string): (encoding: Encoding) => boolean {
   let accepts = acceptances.get(header);
-  if (accepts === undefined) {
-    accepts = parseAcceptEncoding(header);
-    if (acceptances.size < 64) acceptances.set(header, accepts);
-  }
-  return accepts;
-}
-
-/** Whether an Accept-Encoding header takes an encoding: listed (or `*`) with a q-value above 0. */
-function parseAcceptEncoding(header: string): (encoding: Encoding) => boolean {
+  if (accepts !== undefined) return accepts;
   const weights = new Map<string, number>();
   for (const part of header.toLowerCase().split(",")) {
     const [name = "", ...parameters] = part
@@ -245,7 +227,9 @@ function parseAcceptEncoding(header: string): (encoding: Encoding) => boolean {
     weights.set(name, q === undefined ? 1 : Number(q.slice(2)) || 0);
   }
   const any = weights.get("*") ?? 0;
-  return (encoding) => (weights.get(encoding) ?? any) > 0;
+  accepts = (encoding) => (weights.get(encoding) ?? any) > 0;
+  if (acceptances.size < 64) acceptances.set(header, accepts);
+  return accepts;
 }
 
 /** Whether If-None-Match names the tag: `*`, or an entry equal to it with any `W/` ignored. */
@@ -259,6 +243,37 @@ export function etagMatches(header: string, etag: string): boolean {
 }
 
 /**
+ * The URL paths the files answer, decoded and with `prefix`, the base without its trailing slash. Each has the index of its file or the path it redirects to: each file at its own path, and each page also at its clean URL, with the other form of its trailing slash redirected (or answered too, for `ignore`), as `trailingSlash` and `build.format` say.
+ * A file's own path wins over a page's clean URL, and both over a redirect.
+ */
+export function routesFor(
+  paths: readonly string[],
+  prefix: string,
+  trailingSlash: SSRManifest["trailingSlash"],
+  format: SSRManifest["buildFormat"],
+): Map<string, number | string> {
+  // What a page's file adds to its URL: `/about` for about/index.html, or for about.html in the file and preserve formats.
+  const ending =
+    format === "directory" ? /\/index\.html$/ : /(?:\/index)?\.html$/;
+  const routes = new Map<string, number | string>();
+  const add = (url: string, target: number | string) => {
+    if (!routes.has(url)) routes.set(url, target);
+  };
+  paths.forEach((path, file) => add(`${prefix}/${path}`, file));
+  paths.forEach((path, file) => {
+    const url = `${prefix}/${path}`;
+    const page = url.replace(ending, "");
+    if (page === url) return;
+    if (page === "") return add("/", file);
+    const [own, other] =
+      trailingSlash === "always" ? [`${page}/`, page] : [page, `${page}/`];
+    add(own, file);
+    add(other, trailingSlash === "ignore" ? file : own);
+  });
+  return routes;
+}
+
+/**
  * The `routes` key for a decoded URL path. None for a path Bun would read as a pattern: a segment that starts with `:` is a parameter and `*` a wildcard, so that file is answered through `find`.
  */
 export function routeKey(url: string): string | undefined {
@@ -266,15 +281,9 @@ export function routeKey(url: string): string | undefined {
   return key.includes("*") || key.includes("/:") ? undefined : key;
 }
 
-/** A decoded URL path with each segment percent-encoded as a browser sends it. */
+/** A decoded URL path percent-encoded as a browser sends it: as `encodeURI` does, but `?` and `#` too, and not `[`, `]`, `^`, or `|`. */
 function encodePath(url: string): string {
-  return url
-    .split("/")
-    .map((segment) =>
-      encodeURIComponent(segment).replace(
-        /%(?:24|26|2B|2C|3A|3B|3D|40|5B|5D|5E|7C)/g,
-        decodeURIComponent,
-      ),
-    )
-    .join("/");
+  return encodeURI(url)
+    .replace(/[?#]/g, encodeURIComponent)
+    .replace(/%(?:5B|5D|5E|7C)/g, decodeURIComponent);
 }

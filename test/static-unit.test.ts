@@ -1,72 +1,65 @@
 import { describe, expect, test } from "bun:test";
-import { routesFor } from "../src/static-files.js";
-import { choose, etagMatches, routeKey } from "../src/static.js";
+import { choose, etagMatches, routeKey, routesFor } from "../src/static.js";
 
 const PATHS = ["index.html", "about/index.html", "404.html", "robots.txt"];
 
 describe("routesFor", () => {
   test("directory format, trailing slash ignored: a page answers with and without the slash", () => {
-    expect(routesFor(PATHS, "/", "ignore", "directory")).toEqual([
-      { url: "/index.html", file: 0 },
-      { url: "/about/index.html", file: 1 },
-      { url: "/404.html", file: 2 },
-      { url: "/robots.txt", file: 3 },
-      { url: "/", file: 0 },
-      { url: "/about", file: 1 },
-      { url: "/about/", file: 1 },
-    ]);
+    expect(routesFor(PATHS, "", "ignore", "directory")).toEqual(
+      new Map<string, number | string>([
+        ["/index.html", 0],
+        ["/about/index.html", 1],
+        ["/404.html", 2],
+        ["/robots.txt", 3],
+        ["/", 0],
+        ["/about", 1],
+        ["/about/", 1],
+      ]),
+    );
   });
 
   test("trailing slash always: the bare URL redirects to the slashed one", () => {
-    const routes = routesFor(PATHS, "/", "always", "directory");
-    expect(routes).toContainEqual({ url: "/about/", file: 1 });
-    expect(routes).toContainEqual({ url: "/about", redirect: "/about/" });
-    expect(routes).toContainEqual({ url: "/", file: 0 });
+    const routes = routesFor(PATHS, "", "always", "directory");
+    expect(routes.get("/about/")).toBe(1);
+    expect(routes.get("/about")).toBe("/about/");
+    expect(routes.get("/")).toBe(0);
   });
 
   test("trailing slash never: the slashed URL redirects to the bare one", () => {
-    const routes = routesFor(PATHS, "/", "never", "directory");
-    expect(routes).toContainEqual({ url: "/about", file: 1 });
-    expect(routes).toContainEqual({ url: "/about/", redirect: "/about" });
-    expect(routes.filter((route) => route.url.startsWith("/404"))).toEqual([
-      { url: "/404.html", file: 2 },
+    const routes = routesFor(PATHS, "", "never", "directory");
+    expect(routes.get("/about")).toBe(1);
+    expect(routes.get("/about/")).toBe("/about");
+    expect([...routes.keys()].filter((url) => url.startsWith("/404"))).toEqual([
+      "/404.html",
     ]);
   });
 
   test("a base prefixes every URL, its root included", () => {
-    const routes = routesFor(PATHS, "/docs/", "always", "directory");
-    expect(routes).toContainEqual({ url: "/docs/robots.txt", file: 3 });
-    expect(routes).toContainEqual({ url: "/docs/", file: 0 });
-    expect(routes).toContainEqual({ url: "/docs", redirect: "/docs/" });
-    expect(routesFor(PATHS, "/docs", "never", "directory")).toContainEqual({
-      url: "/docs/",
-      redirect: "/docs",
-    });
+    const routes = routesFor(PATHS, "/docs", "always", "directory");
+    expect(routes.get("/docs/robots.txt")).toBe(3);
+    expect(routes.get("/docs/")).toBe(0);
+    expect(routes.get("/docs")).toBe("/docs/");
+    expect(routesFor(PATHS, "/docs", "never", "directory").get("/docs/")).toBe(
+      "/docs",
+    );
   });
 
   test("file format: a page answers without its .html", () => {
-    const routes = routesFor(
-      ["index.html", "about.html"],
-      "/",
-      "never",
-      "file",
-    );
-    expect(routes).toContainEqual({ url: "/about.html", file: 1 });
-    expect(routes).toContainEqual({ url: "/about", file: 1 });
-    expect(routes).toContainEqual({ url: "/about/", redirect: "/about" });
-    expect(routes).toContainEqual({ url: "/", file: 0 });
+    const routes = routesFor(["index.html", "about.html"], "", "never", "file");
+    expect(routes.get("/about.html")).toBe(1);
+    expect(routes.get("/about")).toBe(1);
+    expect(routes.get("/about/")).toBe("/about");
+    expect(routes.get("/")).toBe(0);
   });
 
   test("a file's own path wins over a page's clean URL and over a redirect", () => {
     const routes = routesFor(
       ["about", "about/index.html"],
-      "/",
+      "",
       "never",
       "directory",
     );
-    expect(routes.filter((route) => route.url === "/about")).toEqual([
-      { url: "/about", file: 0 },
-    ]);
+    expect(routes.get("/about")).toBe(0);
   });
 });
 

@@ -4,7 +4,7 @@ import type { AstroConfig, AstroIntegration } from "astro";
 import { sessionDrivers } from "astro/config";
 import type runtimeConfig from "virtual:astro-bun:config";
 import type { Plugin } from "vite";
-import { writeStaticManifest } from "./build/static.js";
+import { writeStaticManifest } from "./static-build.js";
 
 export interface Options {
   /**
@@ -130,12 +130,11 @@ function staticFiles(
     name: `${NAME}/static-files`,
     hooks: {
       "astro:build:done": async ({ dir, logger }) => {
-        const { files } = await writeStaticManifest({
-          client: dir,
-          server: config().build.server,
-          assets: config().build.assets,
+        const files = await writeStaticManifest(
+          dir,
+          config().build.server,
           precompress,
-        });
+        );
         const copies = files.reduce(
           (sum, file) => sum + Object.keys(file.encodings).length,
           0,
@@ -149,7 +148,6 @@ function staticFiles(
 /** The values the server reads, resolved when the build loads them: by then every integration has set the config. */
 function runtime(config: AstroConfig, options: Options): typeof runtimeConfig {
   return {
-    client: `${relative(fileURLToPath(config.build.server), fileURLToPath(config.build.client)).replaceAll("\\", "/")}/`,
     host: config.server.host,
     port: config.server.port,
     idleTimeout: options.idleTimeout ?? 60,

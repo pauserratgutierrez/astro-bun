@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+Changes to check when upgrading:
+
+- The files under `dist/server/static/` changed their names and format: deploy that directory together with the server.
+
+Fixes:
+
+- A `build.serverEntry` in a directory of its own (`bin/start.mjs`) no longer makes every static file answer 404.
+
 ## 0.8.0
 
 - Requires Astro 7.5.4 or later, which the fix below relies on. It also escapes the attributes of `<astro-island>`, and no longer renders data with an `astro:jsx` property as HTML.

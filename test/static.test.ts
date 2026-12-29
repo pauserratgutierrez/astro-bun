@@ -3,14 +3,14 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import type { StaticManifest } from "../src/static-files.js";
+import type { StaticFile } from "../src/static-files.js";
 import { build, listening, raw, run, start, type Running } from "./helpers.js";
 
 let site: Running;
 let based: Running;
 let fileFormat: Running;
 let root: string;
-let manifest: StaticManifest;
+let manifest: StaticFile[];
 
 beforeAll(async () => {
   const roots = await Promise.all([
@@ -60,7 +60,7 @@ const DECODE = {
 
 describe("a hashed build file", () => {
   const script = () =>
-    manifest.files.find(
+    manifest.find(
       (file) =>
         /^_astro\/.+\.js$/.test(file.path) &&
         Object.keys(file.encodings).length === 2,
@@ -195,9 +195,7 @@ describe("public files", () => {
     const hidden = await get(site, "/.hidden");
     expect(hidden.status).toBe(404);
     expect(await hidden.text()).not.toContain("never served");
-    expect(manifest.files.some((file) => file.path.includes(".hidden"))).toBe(
-      false,
-    );
+    expect(manifest.some((file) => file.path.includes(".hidden"))).toBe(false);
   });
 
   test("no path reaches a file outside the build's list", async () => {
@@ -221,10 +219,10 @@ describe("public files", () => {
   });
 
   test("text files have their compressed copies written beside the server, not among the client files", () => {
-    const notes = manifest.files.find((file) => file.path === "notes.txt")!;
+    const notes = manifest.find((file) => file.path === "notes.txt")!;
     expect(Object.keys(notes.encodings).sort()).toEqual(["br", "gzip"]);
     expect(
-      existsSync(join(root, "dist/server/static/compressed/notes.txt.br")),
+      existsSync(join(root, "dist/server/static/compressed/br/notes.txt")),
     ).toBe(true);
     expect(existsSync(join(root, "dist/client/notes.txt.br"))).toBe(false);
   });
@@ -232,7 +230,7 @@ describe("public files", () => {
 
 describe("files written after Astro's own build", () => {
   test("a file another integration writes when the build is done is listed and compressed", async () => {
-    const late = manifest.files.find((file) => file.path === "late.txt")!;
+    const late = manifest.find((file) => file.path === "late.txt")!;
     expect(Object.keys(late.encodings).sort()).toEqual(["br", "gzip"]);
     const response = await get(site, "/late.txt", { "Accept-Encoding": "br" });
     expect(response.headers.get("content-encoding")).toBe("br");

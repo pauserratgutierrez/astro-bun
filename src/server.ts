@@ -1,7 +1,6 @@
 // The server entrypoint: Astro bundles it into dist/server/entry.mjs, whose top-level code starts the server.
 // ASTRO_BUN_AUTOSTART=disabled leaves the start to an app that imports `handler` into its own Bun.serve.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { fileURLToPath } from "node:url";
 import type { Server } from "bun";
 import { createApp } from "astro/app/entrypoint";
 import { setGetEnv } from "astro/env/setup";
@@ -37,18 +36,7 @@ if (config.preload)
   ))
     if (result.status === "rejected")
       logger.error(`Could not load a page\n${describe(result.reason)}`);
-// This module is the entry file in the server directory, and the client directory is where the build left it from there.
-const statics = await loadStatic(
-  fileURLToPath(new URL(config.client, import.meta.url)),
-  fileURLToPath(new URL("./", import.meta.url)),
-  config.staticMemoryBudget,
-  {
-    base: app.manifest.base,
-    trailingSlash: app.manifest.trailingSlash,
-    format: app.manifest.buildFormat,
-    assets: app.manifest.assetsDir,
-  },
-);
+const statics = await loadStatic(app.manifest, config.staticMemoryBudget);
 if (statics.unlisted > 0)
   logger.info(
     `Static files written after the build listed them, sent uncompressed: ${statics.unlisted}`,
