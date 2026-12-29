@@ -17,11 +17,13 @@ Fixes:
 - A video or another uncompressed file over 2 GiB no longer fails the build on Node.
 - Two builds of the same source write the same static manifest.
 - Behind Caddy's `encode`, a client that takes gzip and not Brotli gets its 304s.
+- In an app's own `Bun.serve` on a unix socket, pages rendered on demand answer. Each got a 500, unless its host was in `security.allowedDomains`.
 
 Faster and smaller:
 
 - An executable from `bun compile` no longer copies its static files to the heap: 49 MiB instead of 81 with 20 MiB of images.
 - `.ico`, `.geojson`, and `.vtt` files get compressed copies.
+- The rules of `security.allowedDomains` are Astro's own, called through its public API, not a copy of them.
 
 ## 0.8.0
 
