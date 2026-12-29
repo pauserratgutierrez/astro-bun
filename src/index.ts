@@ -18,8 +18,8 @@ export interface Options {
    */
   staticMemoryBudget?: number;
   /**
-   * Seconds a connection may go without a byte either way before Bun closes it, which it does within 4 s more, from 0 (never) to 255. Bun's own default, 10, also resets a render slower than that to its first byte. Event streams are exempt.
-   * @default 60
+   * Seconds a connection may go without a byte either way before Bun closes it, which it does within 4 s more, from 0 (never) to 255. Keep it above the time a reverse proxy keeps a quiet connection to the server (2 minutes in Caddy), or a POST can meet one that is closing. Bun's own default, 10, also resets a render slower than that to its first byte. Event streams are exempt.
+   * @default 125
    */
   idleTimeout?: number;
   /**
@@ -150,7 +150,7 @@ function runtime(config: AstroConfig, options: Options): typeof runtimeConfig {
   return {
     host: config.server.host,
     port: config.server.port,
-    idleTimeout: options.idleTimeout ?? 60,
+    idleTimeout: options.idleTimeout ?? 125,
     maxRequestBodySize: options.maxRequestBodySize,
     shutdownTimeout: options.shutdownTimeout ?? 8000,
     staticMemoryBudget: options.staticMemoryBudget ?? 64 * 1024 * 1024,
