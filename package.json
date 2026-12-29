@@ -36,8 +36,7 @@
     "bun": ">=1.5.0"
   },
   "scripts": {
-    "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bun build --no-bundle --dts --root src --outdir dist src/*.ts",
-    "check": "bun check --no-script",
+    "build": "rm -rf dist && bun build --no-bundle --dts --root src --outdir dist src/*.ts",
     "test": "bun run build && bun test --parallel --timeout 120000",
     "prepublishOnly": "bun run build",
     "test:linux": "docker build -q -f test/Dockerfile -t astro-bun-test . && docker run --rm astro-bun-test"

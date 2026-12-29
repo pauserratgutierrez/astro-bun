@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-- Bun 1.5.0: the install, the formatter (`bun fmt`), the typecheck (`bun check`), the package's build (`bun build`), the tests, and the servers the tests start.
+- Bun 1.5.0: the install, the formatter (`bun fmt`), the linter (`bun lint`), the typecheck (`bun check`), the package's build (`bun build`), the tests, and the servers the tests start.
 - Node, in a version Astro supports (CI uses 26.15.0): the tests build each fixture with the Astro CLI on Node, as an app builds.
 - Docker, for the suite on Linux from another OS.
 
@@ -13,7 +13,8 @@
 | Install              | `bun install`        |
 | Format               | `bun fmt`            |
 | Check the format     | `bun fmt --check`    |
-| Typecheck            | `bun run check`      |
+| Lint                 | `bun lint`           |
+| Typecheck            | `bun check`          |
 | Build the package    | `bun run build`      |
 | Test                 | `bun run test`       |
 | Test on Linux, as CI | `bun run test:linux` |
@@ -24,19 +25,14 @@
 
 ## Releasing
 
-Releases follow scraply and sluice: pushing a version tag publishes it. `package.json` keeps `0.0.0` in git, and [release.yml](../.github/workflows/release.yml) takes the version from the tag (`v0.2.0` publishes 0.2.0) once the checks and tests pass on Linux, then publishes through npm's trusted publishing, with provenance and no token stored. A version already on npm is left as it is, so a tag can be pushed again.
+Pushing a version tag publishes it. `package.json` keeps `0.0.0` in git, and [release.yml](../.github/workflows/release.yml) takes the version from the tag (`v0.2.0` publishes 0.2.0) once the checks and tests pass on Linux, then publishes through npm's trusted publishing, with provenance and no token stored. A version already on npm is left as it is, so a tag can be pushed again.
 
 1. Add the version's entry to [CHANGELOG.md](../CHANGELOG.md), with anything that changes behavior for an app called out: in the pull request that makes the change, or in one of its own.
 2. Once it is merged, tag `main`: `git tag v0.2.0 && git push origin v0.2.0`.
 
 Versions follow semver. While the version is 0.x, a change in behavior or a raised requirement is a minor version and a fix a patch; from 1.0, each major version of Astro gets a major version of the adapter.
 
-npm lets a package trust a workflow only once the package exists, so 0.1.0 was published by hand, once:
-
-1. `npm login` as the package's owner.
-2. `npm publish --access public --provenance=false`, with `package.json` at 0.1.0: `prepublishOnly` builds the package first, and provenance is signed only in CI.
-3. On npmjs.com, the package's **Settings**, **Trusted Publisher**: GitHub Actions, `pauserratgutierrez` / `astro-bun`, workflow `release.yml`, **Allow npm publish**. The connection names the workflow's file, so renaming it means setting this up again.
-4. **Publishing access**: two-factor authentication, with no tokens that bypass it.
+npm trusts the workflow by its file name (on npmjs.com, the package's **Settings**, **Trusted Publisher**: GitHub Actions, `pauserratgutierrez` / `astro-bun`, workflow `release.yml`, **Allow npm publish**), so renaming it means setting this up again. **Publishing access** there: two-factor authentication, with no tokens that bypass it.
 
 ## Upgrading Astro or Bun
 
