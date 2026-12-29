@@ -40,6 +40,13 @@ describe("an app's own Bun.serve", () => {
     socket.close();
   });
 
+  test("staticMemoryBudget: Infinity keeps every file in memory, where Bun ignores a range", async () => {
+    const response = await fetch(`${own.origin}/hello.txt`, {
+      headers: { Range: "bytes=0-0" },
+    });
+    expect(response.status).toBe(200);
+  });
+
   test("ASTRO_BUN_AUTOSTART=disabled leaves the start to the app", () => {
     expect(own.log()).not.toContain("Server listening on");
   });

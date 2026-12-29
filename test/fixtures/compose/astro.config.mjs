@@ -1,4 +1,7 @@
 import { defineConfig } from "astro/config";
 import bun from "../../../dist/index.js";
 
-export default defineConfig({ output: "server", adapter: bun() });
+export default defineConfig({
+  output: "server",
+  adapter: bun({ staticMemoryBudget: Infinity }),
+});

@@ -19,6 +19,7 @@ Fixes:
 - Under `bun run`, Ctrl+C or a `SIGTERM` to the whole process group lets the responses in flight finish. `bun run` passes the signal on, so the server gets it twice, and it took the copy for a second one and exited 1 at once.
 - A `SIGTERM` while the server starts ends it. As a container's first process it ignored it, until it was killed.
 - The server waits, within `shutdownTimeout`, for the configured logger's `close()`, so a logger that sends its lines in batches loses none.
+- `Infinity` means no limit for `maxRequestBodySize`, `shutdownTimeout`, and `staticMemoryBudget`. It reached the server as `null`, which kept nothing in memory and cut responses at once. `idleTimeout: Infinity`, which meant Bun's 10 seconds, now stops the start with an error: 0 is no limit there.
 - An error with an empty stack, such as a timeout's, is logged with its message, not as a blank line.
 - A video or another uncompressed file over 2 GiB no longer fails the build on Node.
 - Two builds of the same source write the same static manifest.

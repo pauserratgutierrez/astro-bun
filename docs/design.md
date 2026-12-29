@@ -211,7 +211,7 @@ bun({
 });
 ```
 
-The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server.port`; an empty `PORT` counts as none, as in Astro's Node adapter. `ASTRO_BUN_AUTOSTART=disabled` for composition. An option is added only when a real case needs it.
+The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server.port`; an empty `PORT` counts as none, as in Astro's Node adapter. `Infinity` is no limit, for `maxRequestBodySize`, `shutdownTimeout`, and `staticMemoryBudget`. `ASTRO_BUN_AUTOSTART=disabled` for composition. An option is added only when a real case needs it.
 
 ## Astro internals used
 
@@ -228,7 +228,7 @@ The address comes from `HOST` and `PORT`, else Astro's `server.host` and `server
   - `unstreamed`: with `streaming: false`, a page and the 500 page rendered for a thrown error are each sent whole, with their `Content-Length` (withastro/astro#18860, fixed in 7.5.0). Both await 50 ms: Bun sends a stream that has already ended with a `Content-Length` (measured on Bun 1.4.5 and 1.5.0), so a page with nothing to wait for shows no difference.
   - `static`, `static-base`, `static-file`: encodings, 304 and HEAD on hashed files; names with `@`, accents, spaces, and `%`; `.well-known` and dotfiles; traversal attempts over raw TCP; POST to a static path; config redirects; an on-demand route answering what a prerendered one did not generate; the prerendered 404 and 500; the ranges of a video and of an archive; the charset of Markdown; `base` with `trailingSlash: "always"` from disk with Range, the redirect to a page whose name is not ASCII, and a locale's own 404 page; `build.format: "file"` with `trailingSlash: "never"` and a `base` that is not ASCII; paths with repeated slashes; a file another integration writes at build:done; a file copied in after the build, and one edited then; the `static` build compiled with `bun compile` and run from a directory without it.
   - `lifecycle`: event streams past the idle timeout, 413, client aborts, a HEAD answered from a `GET`, unhandled rejections with their request (an endpoint, and a component that renders while the page streams), default sessions, preload, also of a page module that leaves a rejection or fails, an empty `PORT`, a port in use; on Linux and macOS, `SIGTERM` draining, background work and the log's last lines, `shutdownTimeout`, a signal while a page module loads, one sent twice at once, and a second one.
-  - `compose`: an app's own `Bun.serve` with the static routes, Astro's handler, its own route, and a WebSocket; `astro preview` with the CLI on Node, its server ending with the CLI, and a preview whose port another server holds exiting 1.
+  - `compose`: an app's own `Bun.serve` with the static routes, Astro's handler, its own route, and a WebSocket; an option set to `Infinity`; `astro preview` with the CLI on Node, its server ending with the CLI, and a preview whose port another server holds exiting 1.
 - `bun run test:linux` runs the suite on Linux from any OS; CI runs it on Ubuntu.
 
 ## Not yet

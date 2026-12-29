@@ -13,7 +13,7 @@ export interface Options {
    */
   precompress?: boolean;
   /**
-   * Bytes of static files, compressed copies included, the server keeps in memory, smallest files first. The rest, and what no page loads whole (video, audio, PDFs, archives), are read from disk on each request.
+   * Bytes of static files, compressed copies included, the server keeps in memory, smallest files first, or `Infinity`. The rest, and what no page loads whole (video, audio, PDFs, archives), are read from disk on each request.
    * @default 64 MiB
    */
   staticMemoryBudget?: number;
@@ -23,12 +23,12 @@ export interface Options {
    */
   idleTimeout?: number;
   /**
-   * The largest request body, in bytes: past it Bun answers 413, before the app runs when the body declares its length.
+   * The largest request body, in bytes, or `Infinity`: past it Bun answers 413, before the app runs when the body declares its length.
    * @default Bun's, 128 MiB
    */
   maxRequestBodySize?: number;
   /**
-   * Milliseconds a shutdown may take: it waits for the responses in flight, closing their connections at the end of this time, then for their background work and the log's last lines.
+   * Milliseconds a shutdown may take, or `Infinity`: it waits for the responses in flight, closing their connections at the end of this time, then for their background work and the log's last lines.
    * @default 8000
    */
   shutdownTimeout?: number;
@@ -173,7 +173,9 @@ function configPlugin(read: () => typeof runtimeConfig): Plugin {
     },
     load: {
       filter: { id: new RegExp(`^${RESOLVED_CONFIG_ID}$`) },
-      handler: () => `export default ${JSON.stringify(read())};`,
+      // JSON writes Infinity, an option with no limit, as null.
+      handler: () =>
+        `export default ${JSON.stringify(read(), (_, value) => (value === Infinity ? Number.MAX_SAFE_INTEGER : value))};`,
     },
   };
 }
