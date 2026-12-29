@@ -258,6 +258,9 @@ describe("files written after Astro's own build", () => {
   test("a file another integration writes when the build is done is listed and compressed", async () => {
     const late = manifest.find((file) => file.path === "late.txt")!;
     expect(Object.keys(late.encodings).sort()).toEqual(["br", "gzip"]);
+    // In the same order in every build.
+    const paths = manifest.map((file) => file.path);
+    expect(paths).toEqual(paths.toSorted());
     const response = await get(site, "/late.txt", { "Accept-Encoding": "br" });
     expect(response.headers.get("content-encoding")).toBe("br");
     expect(

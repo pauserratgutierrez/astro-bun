@@ -23,19 +23,11 @@ const MAX_RATIO = 0.9;
 // Files compressed at once; zlib runs each on libuv's thread pool.
 const CONCURRENCY = 8;
 
-const brotli = promisify(zlib.brotliCompress);
 const gzip = promisify(zlib.gzip);
 
-// Each at its highest level: a file is compressed once, at build time. No zstd: a browser that takes it takes Brotli, whose copy is smaller.
+// Each at its highest level, Brotli's default: a file is compressed once, at build time. No zstd: a browser that takes it takes Brotli, whose copy is smaller.
 const COMPRESS: Record<Encoding, (data: Buffer) => Promise<Buffer>> = {
-  br: (data) =>
-    brotli(data, {
-      params: {
-        [zlib.constants.BROTLI_PARAM_QUALITY]:
-          zlib.constants.BROTLI_MAX_QUALITY,
-        [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length,
-      },
-    }),
+  br: promisify(zlib.brotliCompress),
   gzip: (data) => gzip(data, { level: zlib.constants.Z_BEST_COMPRESSION }),
 };
 
@@ -80,15 +72,14 @@ async function compress(
 ): Promise<Partial<Record<Encoding, number>>> {
   if (data.length < MIN_SIZE || !COMPRESSIBLE.test(path)) return {};
   const kept: Partial<Record<Encoding, number>> = {};
-  await Promise.all(
-    (Object.keys(COMPRESS) as Encoding[]).map(async (encoding) => {
-      const compressed = await COMPRESS[encoding](data);
-      if (compressed.length > data.length * MAX_RATIO) return;
-      const copy = join(dir, encoding, path);
-      await mkdir(dirname(copy), { recursive: true });
-      await writeFile(copy, compressed);
-      kept[encoding] = compressed.length;
-    }),
-  );
+  // One after the other, so the manifest lists them in the same order in every build.
+  for (const encoding of Object.keys(COMPRESS) as Encoding[]) {
+    const compressed = await COMPRESS[encoding](data);
+    if (compressed.length > data.length * MAX_RATIO) continue;
+    const copy = join(dir, encoding, path);
+    await mkdir(dirname(copy), { recursive: true });
+    await writeFile(copy, compressed);
+    kept[encoding] = compressed.length;
+  }
   return kept;
 }
