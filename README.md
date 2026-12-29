@@ -67,6 +67,20 @@ export default defineConfig({
 
 The proxy sends `Host` (or `X-Forwarded-Host`) and `X-Forwarded-Proto`. Each entry matches protocol, host, and port together, as in Astro's Node adapter: with `protocol: "https"`, a request matches only when `X-Forwarded-Proto` is `https`. Without a match the request URL is `http://localhost:<port>`, and the client address is the socket's.
 
+`Astro.clientAddress` is the first `X-Forwarded-For` entry, so the proxy must overwrite that header. One that adds to it (nginx's `$proxy_add_x_forwarded_for`, HAProxy's `option forwardfor`) or passes it on lets a visitor choose their address. Caddy overwrites it by default. In nginx:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:4321;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_buffering off; # otherwise it can hold streamed pages and event streams until they end
+}
+```
+
+Pages rendered on demand are sent uncompressed: compress them in the proxy. With a `base`, the proxy keeps the prefix: files and prerendered pages answer only under it.
+
 ## In a container
 
 ```dockerfile
@@ -81,13 +95,15 @@ FROM oven/bun:1.5.0-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# Where the default sessions are written, by the `bun` user.
+RUN install -d -o bun -g bun node_modules/.astro/sessions
 ENV HOST=0.0.0.0 PORT=4321
 USER bun
 EXPOSE 4321
 CMD ["bun", "--no-env-file", "./dist/server/entry.mjs"]
 ```
 
-Bun handles `SIGTERM` itself as PID 1. A read-only container needs a session driver of its own if the app uses sessions.
+The server handles `SIGTERM` itself as PID 1. Default sessions last as long as the container: to keep them across deploys, to share them between containers, or in a read-only one, give Astro a session driver.
 
 ## One executable
 
@@ -99,7 +115,7 @@ bun compile ./dist/server/entry.mjs --asset dist/client --asset dist/server/stat
 HOST=0.0.0.0 PORT=4321 ./app
 ```
 
-`dist/server/static` is what the adapter's build writes about the client files: their manifest and compressed copies. The executable starts faster and uses less memory than `bun ./dist/server/entry.mjs` ([measured](./docs/design.md#one-executable)), reads no `.env` file, and runs on the operating system and architecture it was built on. Bun's [compiler docs](https://bun.com/docs/compiler/compatibility) list what else differs from running the source.
+`dist/server/static` is what the adapter's build writes about the client files: their manifest and compressed copies. The executable starts faster and uses less memory than `bun ./dist/server/entry.mjs` ([measured](./docs/design.md#one-executable)), reads no `.env` file, and runs on the operating system and architecture it was built on. `bun compile` is experimental in Bun 1.5: its [docs](https://bun.com/docs/compiler/compatibility) list what else differs from running the source. Its warnings about Sharp are expected.
 
 ## Your own Bun.serve
 

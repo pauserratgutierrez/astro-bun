@@ -27,6 +27,7 @@ Fixes:
 - Two builds of the same source write the same static manifest.
 - Behind Caddy's `encode`, a client that takes gzip and not Brotli gets its 304s.
 - In an app's own `Bun.serve` on a unix socket, pages rendered on demand answer. Each got a 500, unless its host was in `security.allowedDomains`.
+- The README's Dockerfile lets the server write its default sessions: every page that stored one answered 500.
 
 Faster and smaller:
 
