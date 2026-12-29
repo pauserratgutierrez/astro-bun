@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { listFiles } from "../src/static-files.js";
 import { choose, etagMatches, routeKey, routesFor } from "../src/static.js";
 
 const PATHS = ["index.html", "about/index.html", "404.html", "robots.txt"];
+
+test("a client directory that is not there has no files, and one that cannot be read is an error", async () => {
+  expect(await listFiles(`${import.meta.dir}/nowhere`)).toEqual([]);
+  await expect(listFiles(import.meta.path)).rejects.toThrow("ENOTDIR");
+});
 
 describe("routesFor", () => {
   test("directory format, trailing slash ignored: a page answers with and without the slash", () => {

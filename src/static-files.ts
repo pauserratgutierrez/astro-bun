@@ -35,7 +35,11 @@ export async function listFiles(root: string): Promise<string[]> {
   const entries = await readdir(root, {
     recursive: true,
     withFileTypes: true,
-  }).catch(() => []);
+  }).catch((error) => {
+    // No files: Astro leaves the directory empty then, and `bun compile` embeds no empty one.
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
   const start = join(root, "/").length;
   return entries
     .filter((entry) => entry.isFile())
