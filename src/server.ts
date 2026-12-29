@@ -147,14 +147,8 @@ if (autostart) await start();
 
 async function start(): Promise<void> {
   // An empty PORT counts as none, as in Astro's Node adapter: Bun would read it as 0, any free port.
-  const port = process.env.PORT ? Number(process.env.PORT) : config.port;
-  const hostname =
-    process.env.HOST ??
-    (config.host === true
-      ? "0.0.0.0"
-      : config.host === false
-        ? "localhost"
-        : config.host);
+  const port = process.env.PORT || config.port;
+  const hostname = process.env.HOST ?? config.host;
   let server: Server<unknown>;
   try {
     server = Bun.serve({

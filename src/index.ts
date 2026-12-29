@@ -47,8 +47,6 @@ export interface Options {
 const NAME = "@pauserratgutierrez/astro-bun";
 const CONFIG_ID = "virtual:astro-bun:config";
 const RESOLVED_CONFIG_ID = `\0${CONFIG_ID}`;
-// The Vite environments that bundle server code, the adapter's runtime among it.
-const SERVER_ENVIRONMENTS = new Set(["ssr", "prerender", "astro"]);
 
 export default function bun(options: Options = {}): AstroIntegration {
   let config: AstroConfig;
@@ -61,10 +59,10 @@ export default function bun(options: Options = {}): AstroIntegration {
         const sessions = fileURLToPath(new URL("sessions", initial.cacheDir));
         updateConfig({
           // Sessions work with no driver configured, on files under `cacheDir`, as with Astro's Node adapter; `session: false` keeps them off.
-          ...(session !== false && !session?.driver
-            ? {
-                session: {
-                  ...session,
+          session:
+            session === false || session?.driver
+              ? undefined
+              : {
                   driver: sessionDrivers.fsLite({
                     base:
                       command === "dev"
@@ -75,23 +73,18 @@ export default function bun(options: Options = {}): AstroIntegration {
                           ).replaceAll("\\", "/"),
                   }),
                 },
-              }
-            : {}),
           // A redirect stays a route the server answers, not an HTML file with a meta refresh.
           build: { redirects: false },
-          // The endpoint that reads local images from disk, not the generic one that fetches them from the server itself.
+          // The endpoint that reads local images from disk, not the generic one that fetches them from the server itself; `astro dev` has its own.
           image: {
             endpoint: {
-              route: initial.image.endpoint.route ?? "_image",
               entrypoint:
                 initial.image.endpoint.entrypoint ??
-                (command === "dev"
-                  ? "astro/assets/endpoint/dev"
-                  : "astro/assets/endpoint/node"),
+                (command === "dev" ? undefined : "astro/assets/endpoint/node"),
             },
           },
           vite: { plugins: [configPlugin(() => runtime(config, options))] },
-          // Astro puts the adapter first, and an integration added here last: its build:done sees the files every other integration writes then.
+          // Astro puts the adapter first, and an integration added here after the app's own: its build:done sees the files they write then.
           integrations: [
             staticFiles(() => config, options.precompress ?? true),
           ],
@@ -147,9 +140,10 @@ function staticFiles(
 
 /** The values the server reads, resolved when the build loads them: by then every integration has set the config. */
 function runtime(config: AstroConfig, options: Options): typeof runtimeConfig {
+  const { host, port } = config.server;
   return {
-    host: config.server.host,
-    port: config.server.port,
+    host: typeof host === "boolean" ? (host ? "0.0.0.0" : "localhost") : host,
+    port,
     idleTimeout: options.idleTimeout ?? 125,
     maxRequestBodySize: options.maxRequestBodySize,
     shutdownTimeout: options.shutdownTimeout ?? 8000,
@@ -159,14 +153,10 @@ function runtime(config: AstroConfig, options: Options): typeof runtimeConfig {
   };
 }
 
-/** Serves `virtual:astro-bun:config`, and keeps the adapter in the server bundle so that import resolves. */
+/** Serves `virtual:astro-bun:config`. */
 function configPlugin(read: () => typeof runtimeConfig): Plugin {
   return {
     name: CONFIG_ID,
-    configEnvironment(name) {
-      if (SERVER_ENVIRONMENTS.has(name))
-        return { resolve: { noExternal: [NAME] } };
-    },
     resolveId: {
       filter: { id: new RegExp(`^${CONFIG_ID}$`) },
       handler: () => RESOLVED_CONFIG_ID,

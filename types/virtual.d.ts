@@ -1,8 +1,8 @@
 declare module "virtual:astro-bun:config" {
   /** What the integration hands the server at build time. */
   const config: {
-    /** `server.host` from the Astro config: a name, `true` for every interface, `false` for localhost. */
-    host: string | boolean;
+    /** The name or address `server.host` stands for in the Astro config. */
+    host: string;
     /** `server.port` from the Astro config. */
     port: number;
     idleTimeout: number;
