@@ -1,10 +1,8 @@
 // `astro preview` imports this module into the Astro CLI's process, on Node or Bun: node:* only. It runs the built server on Bun beside it.
-import { spawn } from "node:child_process";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import type { CreatePreviewServer } from "astro";
-
-// How long the server may take to listen.
-const STARTUP_TIMEOUT = 30_000;
 
 const createPreviewServer: CreatePreviewServer = async ({
   serverEntrypoint,
@@ -14,51 +12,28 @@ const createPreviewServer: CreatePreviewServer = async ({
 }) => {
   // As Astro's Node adapter: a host the CLI did not name (`--host` alone) is every interface.
   const hostname = process.env.HOST ?? host ?? "0.0.0.0";
-  const child = spawn(
-    process.versions.bun === undefined ? "bun" : process.execPath,
-    [
-      fileURLToPath(new URL("./preview-child.js", import.meta.url)),
-      fileURLToPath(serverEntrypoint),
-    ],
+  const child = fork(
+    new URL("./preview-child.js", import.meta.url),
+    [fileURLToPath(serverEntrypoint)],
     {
-      cwd: fileURLToPath(root),
+      cwd: root,
       env: { ...process.env, HOST: hostname, PORT: String(port) },
-      // The server ends when its stdin does, and says on fd 3 that it listens.
-      stdio: ["pipe", "inherit", "inherit", "pipe"],
+      execPath: process.versions.bun === undefined ? "bun" : process.execPath,
+      execArgv: [],
     },
   );
-  const closed = new Promise<void>((resolve) =>
-    child.once("exit", () => resolve()),
-  );
-  // The first of these settles it; the others then do nothing.
-  await new Promise<void>((resolve, reject) => {
-    child.stdio[3]!.once("data", () => resolve());
-    child.once("error", (error: NodeJS.ErrnoException) =>
-      reject(
-        error.code === "ENOENT"
-          ? new Error(
-              "astro preview runs the built server on Bun, which is not installed or not on PATH: https://bun.com",
-            )
-          : error,
-      ),
-    );
-    child.once("exit", (code) =>
-      reject(
-        new Error(`The server exited with code ${code} before it listened`),
-      ),
-    );
-    setTimeout(
-      () =>
-        reject(
-          new Error(
-            `The server did not listen on ${hostname}:${port} within ${STARTUP_TIMEOUT / 1000} s`,
-          ),
-        ),
-      STARTUP_TIMEOUT,
-    ).unref();
-  }).catch((error) => {
-    child.kill();
-    throw error;
+  // Rejects when Bun does not start, and when the server fails, before it listens or after.
+  const closed = once(child, "exit").then(([code, signal]) => {
+    if (code !== 0 && !child.killed)
+      throw new Error(`The server exited with ${code ?? signal}`);
+  });
+  // The server's first message says that it listens.
+  await Promise.race([once(child, "message"), closed]).catch((error) => {
+    throw error.code === "ENOENT"
+      ? new Error(
+          "astro preview runs the built server on Bun, which is not installed or not on PATH: https://bun.com",
+        )
+      : error;
   });
   return {
     host: hostname,

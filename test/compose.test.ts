@@ -61,12 +61,9 @@ describe("an app's own Bun.serve", () => {
 });
 
 describe("astro preview", () => {
-  test("with the Astro CLI on Node, serves the build on Bun, and the server ends with the CLI", async () => {
-    const free = Bun.serve({ port: 0, fetch: () => new Response() });
-    const port = free.port!;
-    free.stop(true);
-    const origin = `http://127.0.0.1:${port}`;
-    const cli = Bun.spawn(
+  /** Previews the build, with the Astro CLI on Node. */
+  const preview = (port: number) =>
+    Bun.spawn(
       [
         "node",
         astro,
@@ -79,11 +76,23 @@ describe("astro preview", () => {
         String(port),
       ],
       {
-        env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
+        env: {
+          ...process.env,
+          ASTRO_TELEMETRY_DISABLED: "1",
+          // For an app's own Bun.serve: the preview starts the server all the same.
+          ASTRO_BUN_AUTOSTART: "disabled",
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
     );
+
+  test("with the Astro CLI on Node, serves the build on Bun, and the server ends with the CLI", async () => {
+    const free = Bun.serve({ port: 0, fetch: () => new Response() });
+    const port = free.port!;
+    free.stop(true);
+    const origin = `http://127.0.0.1:${port}`;
+    const cli = preview(port);
     const answers = () =>
       fetch(`${origin}/runtime`).then(
         (response) => response.ok,
@@ -101,6 +110,20 @@ describe("astro preview", () => {
     await until(async () => !(await answers()), 5000);
   }, 60_000);
 
+  test("fails, exiting 1, when the server ends by itself", async () => {
+    const free = Bun.serve({ port: 0, fetch: () => new Response() });
+    const port = free.port!;
+    free.stop(true);
+    const cli = preview(port);
+    const end = () =>
+      fetch(`http://127.0.0.1:${port}/end`).then(
+        () => true,
+        (error) => error.code === "ECONNRESET",
+      );
+    await until(end, 30_000);
+    expect(await cli.exited).toBe(1);
+  }, 60_000);
+
   test("fails, exiting 1, when another server holds the port", async () => {
     const other = Bun.serve({
       port: 0,
@@ -108,31 +131,14 @@ describe("astro preview", () => {
       fetch: () => new Response("another server"),
     });
     try {
-      const cli = Bun.spawn(
-        [
-          "node",
-          astro,
-          "preview",
-          "--root",
-          root,
-          "--host",
-          "127.0.0.1",
-          "--port",
-          String(other.port),
-        ],
-        {
-          env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
-          stdout: "pipe",
-          stderr: "pipe",
-        },
-      );
+      const cli = preview(other.port!);
       const [out, err, code] = await Promise.all([
         new Response(cli.stdout).text(),
         new Response(cli.stderr).text(),
         cli.exited,
       ]);
       expect(code).toBe(1);
-      expect(out + err).toContain("before it listened");
+      expect(out + err).toContain("The server exited with 1");
     } finally {
       other.stop(true);
     }

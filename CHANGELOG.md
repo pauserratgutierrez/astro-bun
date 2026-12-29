@@ -22,6 +22,7 @@ Fixes:
 - The server waits, within `shutdownTimeout`, for the configured logger's `close()`, so a logger that sends its lines in batches loses none.
 - `Infinity` means no limit for `maxRequestBodySize`, `shutdownTimeout`, and `staticMemoryBudget`. It reached the server as `null`, which kept nothing in memory and cut responses at once. `idleTimeout: Infinity`, which meant Bun's 10 seconds, now stops the start with an error: 0 is no limit there.
 - An error with an empty stack, such as a timeout's, is logged with its message, not as a blank line.
+- `astro preview` exits 1 when its server fails after it started, waits for a server that takes over 30 s to start, and works with `ASTRO_BUN_AUTOSTART=disabled` in the environment.
 - A video or another uncompressed file over 2 GiB no longer fails the build on Node.
 - Two builds of the same source write the same static manifest.
 - Behind Caddy's `encode`, a client that takes gzip and not Brotli gets its 304s.

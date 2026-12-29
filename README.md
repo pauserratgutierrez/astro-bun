@@ -28,7 +28,7 @@ astro build
 bun --no-env-file ./dist/server/entry.mjs
 ```
 
-The server listens on `HOST` and `PORT`, or on Astro's `server.host` and `server.port` (`localhost:4321`). `--no-env-file` keeps Bun from loading the `.env` files of the working directory, which it does on its own. `astro preview` runs the same server on Bun, even when the Astro CLI runs on Node.
+The server listens on `HOST` and `PORT`, or on Astro's `server.host` and `server.port` (`localhost:4321`). `--no-env-file` keeps Bun from loading the `.env` files of the working directory, which it does on its own. `astro preview` runs the same server on Bun, even when the Astro CLI runs on Node. Astro's `server.headers` and `--open` have no effect on it.
 
 ## What it does
 
