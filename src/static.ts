@@ -24,7 +24,7 @@ interface Answer {
 export interface StaticFiles {
   /** For `Bun.serve`'s `routes`, by each path as a browser writes it: each answers GET (and HEAD from it) and leaves every other method to `fetch`. */
   routes: Record<string, { GET: Response | Serve }>;
-  /** The answer for a path the routes did not match as written: another percent-encoding, or a name `routes` cannot hold. */
+  /** The answer for a path the routes did not match as written: another percent-encoding, repeated slashes, or a name `routes` cannot hold. */
   find(path: string): Serve | undefined;
   /** A prerendered 404 or 500 page, as Astro asks for it: the page alone, unencoded. */
   errorPage(status: "404" | "500"): Response | undefined;
@@ -84,12 +84,12 @@ export async function loadStatic(
       prepare(file, clientDir, serverDir, inMemory.has(file), app.assetsDir),
     ),
   );
-  const prefix = app.base.replace(/\/$/, "");
   const routes: StaticFiles["routes"] = {};
   const byPath = new Map<string, Serve>();
   for (const [url, target] of routesFor(
     paths,
-    prefix,
+    // Decoded, as the files' paths are.
+    decodeURIComponent(app.base).replace(/\/$/, ""),
     app.trailingSlash,
     app.buildFormat,
   )) {
@@ -114,6 +114,8 @@ export async function loadStatic(
       } catch {
         return undefined;
       }
+      // Repeated slashes count as one, as where Astro matches its routes, which redirects the trailing ones.
+      if (path.includes("//")) path = path.replace(/\/{2,}(?!$)/g, "/");
       return byPath.get(path);
     },
     unlisted,

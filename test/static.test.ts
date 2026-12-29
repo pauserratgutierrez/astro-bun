@@ -183,11 +183,24 @@ describe("public files", () => {
       expect(response.status, path).toBe(200);
       expect(await response.text(), path).toBe(body!);
     }
+    // A malformed percent-encoding is the client's error, not the server's.
+    expect((await get(site, "/%E0%A4%A")).status).toBe(400);
     for (const path of ["/logo@2x.png", "/logo%402x.png"]) {
       const response = await get(site, path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get("content-type"), path).toBe("image/png");
     }
+  });
+
+  test("repeated slashes count as one, as for a page Astro renders", async () => {
+    expect((await get(site, "//robots.txt")).status).toBe(200);
+    expect((await get(site, "/.well-known//security.txt")).status).toBe(200);
+    expect(await (await get(site, "//about")).text()).toContain(
+      "Prerendered about page",
+    );
+    const trailing = await get(site, "/about//");
+    expect(trailing.status).toBe(301);
+    expect(trailing.headers.get("location")).toBe("/about/");
   });
 
   test(".well-known is served and other dotfiles are not", async () => {
@@ -335,19 +348,20 @@ describe("base, trailingSlash always, and files read from disk", () => {
   });
 });
 
-describe("file format with trailingSlash never", () => {
+describe("file format with trailingSlash never, and a base written percent-encoded", () => {
   test("a page answers without .html, and with it; the slashed URL redirects", async () => {
-    expect(await (await get(fileFormat, "/about")).text()).toContain(
+    const base = "/gu%C3%ADa";
+    expect(await (await get(fileFormat, `${base}/about`)).text()).toContain(
       "Prerendered about page",
     );
-    expect((await get(fileFormat, "/about.html")).status).toBe(200);
-    const slashed = await get(fileFormat, "/about/");
+    expect((await get(fileFormat, `${base}/about.html`)).status).toBe(200);
+    const slashed = await get(fileFormat, `${base}/about/`);
     expect(slashed.status).toBe(301);
-    expect(slashed.headers.get("location")).toBe("/about");
-    expect(await (await get(fileFormat, "/")).text()).toContain(
+    expect(slashed.headers.get("location")).toBe(`${base}/about`);
+    expect(await (await get(fileFormat, base)).text()).toContain(
       "Prerendered index page",
     );
-    expect(await (await get(fileFormat, "/live")).text()).toContain(
+    expect(await (await get(fileFormat, `${base}/live`)).text()).toContain(
       "Rendered on demand",
     );
   });

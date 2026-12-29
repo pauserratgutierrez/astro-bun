@@ -8,7 +8,7 @@ Changes to check when upgrading:
 
 Fixes:
 
-- A `build.serverEntry` in a directory of its own (`bin/start.mjs`) no longer makes every static file answer 404.
+- A path with a repeated slash (`/docs//logo.png`) reaches the static file, as with Astro's Node adapter, and a percent-encoded `base` no longer makes every static file answer 404. Nor does a `build.serverEntry` in a directory of its own (`bin/start.mjs`).
 
 ## 0.8.0
 

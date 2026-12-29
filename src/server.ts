@@ -69,7 +69,7 @@ async function prerenderedErrorPage(url: string): Promise<Response> {
   );
 }
 
-/** Answers what the static routes did not: a static file whose path came percent-encoded another way, else Astro. */
+/** Answers what the static routes did not: a static file whose path came written another way, else Astro. */
 export async function handler(
   request: Request,
   server: Server<unknown>,
