@@ -139,6 +139,13 @@ describe.concurrent("timeouts, startup, and shutdown", () => {
     await launched.exited;
   });
 
+  test("a page whose module fails to load is logged, and only its requests fail", async () => {
+    expect(server.log()).toContain("Could not load a page");
+    expect(server.log()).toContain("failed while loading");
+    const response = await fetch(`${server.origin}/fails-to-load`);
+    expect(response.status).toBe(500);
+  });
+
   test.skipIf(!signals)(
     "SIGTERM waits for the background work a cache provider handed over, then for the log to close",
     async () => {

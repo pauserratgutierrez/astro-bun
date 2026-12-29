@@ -36,13 +36,17 @@ if (autostart)
     );
   });
 
-// Every page module now rather than on its first request: no request waits for an import, and none runs under a request's AsyncLocalStorage, whose store Bun can lose during a dynamic import (oven-sh/bun#32693). A page that fails to load is logged; its requests fail as they would have.
-if (config.preload)
-  for (const result of await Promise.allSettled(
-    [...(app.manifest.pageMap?.values() ?? [])].map((load) => load()),
-  ))
-    if (result.status === "rejected")
-      logger.error(`Could not load a page\n${describe(result.reason)}`);
+// Every page module now rather than on its first request, and kept: no request waits for an import, which costs Bun a few µs even of a module already loaded, and none runs under a request's AsyncLocalStorage, whose store Bun can lose during a dynamic import (oven-sh/bun#32693). A page that fails to load is logged; its requests fail as they would have.
+const { pageMap } = app.manifest;
+if (config.preload && pageMap)
+  await Promise.all(
+    Array.from(pageMap, ([component, load]) =>
+      load().then(
+        (page) => pageMap.set(component, async () => page),
+        (error) => logger.error(`Could not load a page\n${describe(error)}`),
+      ),
+    ),
+  );
 const statics = await loadStatic(app.manifest, config.staticMemoryBudget);
 if (statics.unlisted > 0)
   logger.info(
