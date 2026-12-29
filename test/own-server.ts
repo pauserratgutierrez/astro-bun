@@ -8,12 +8,13 @@ const server = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
   development: false,
-  routes: { ...routes, "/own": new Response("own route") },
-  fetch(request, server) {
-    if (new URL(request.url).pathname === "/socket" && server.upgrade(request))
-      return;
-    return handler(request, server);
+  routes: {
+    ...routes,
+    "/own": new Response("own route"),
+    "/socket": (request, server) =>
+      server.upgrade(request) ? undefined : handler(request, server),
   },
+  fetch: handler,
   websocket: {
     message(socket, message) {
       socket.send(`echo ${message}`);

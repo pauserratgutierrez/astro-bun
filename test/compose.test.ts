@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { astro, build, type Running, start, until } from "./helpers.js";
+import { astro, build, raw, type Running, start, until } from "./helpers.js";
 
 let root: string;
 
@@ -38,6 +38,14 @@ describe("an app's own Bun.serve", () => {
     socket.addEventListener("open", () => socket.send("hi"));
     expect(await reply).toBe("echo hi");
     socket.close();
+  });
+
+  test("answers a request whose Host makes no URL", async () => {
+    const answer = await raw(
+      own.port,
+      "GET /runtime HTTP/1.1\r\nHost: user@app.example\r\nConnection: close\r\n\r\n",
+    );
+    expect(answer.status).toBe(200);
   });
 
   test("staticMemoryBudget: Infinity keeps every file in memory, where Bun ignores a range", async () => {
