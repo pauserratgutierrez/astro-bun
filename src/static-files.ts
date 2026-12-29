@@ -21,8 +21,13 @@ export interface StaticFile {
   encodings: Partial<Record<Encoding, number>>;
 }
 
-export function hashOf(data: Uint8Array): string {
-  return createHash("sha256").update(data).digest("base64url").slice(0, 16);
+/** The hash of a file's bytes, whole or in chunks. */
+export async function hashOf(
+  chunks: Iterable<Uint8Array> | AsyncIterable<Uint8Array>,
+): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of chunks) hash.update(chunk);
+  return hash.digest("base64url").slice(0, 16);
 }
 
 /** The client files by their path there, with `/` separators. Dotfiles are left out, except under `.well-known/`. */

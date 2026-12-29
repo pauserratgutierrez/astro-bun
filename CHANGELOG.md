@@ -13,6 +13,7 @@ Fixes:
 - A file edited after the build, as by a container's entrypoint that fills in a placeholder, is sent as it is now. Browsers got its old compressed copy, and 304 to its old ETag. An edit that keeps the file's size is still not seen.
 - A path with a repeated slash (`/docs//logo.png`) reaches the static file, as with Astro's Node adapter, and a percent-encoded `base` no longer makes every static file answer 404. Nor does a `build.serverEntry` in a directory of its own (`bin/start.mjs`).
 - Markdown, YAML, CSV, captions, and calendar files say they are UTF-8.
+- A video or another uncompressed file over 2 GiB no longer fails the build on Node.
 - Two builds of the same source write the same static manifest.
 - Behind Caddy's `encode`, a client that takes gzip and not Brotli gets its 304s.
 

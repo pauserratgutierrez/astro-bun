@@ -58,11 +58,11 @@ export async function loadStatic(
       const onDisk = Bun.file(join(clientDir, path));
       if (file?.size === onDisk.size) return file;
       unlisted++;
-      const data = await onDisk.bytes();
       return {
         path,
-        size: data.length,
-        hash: hashOf(data),
+        size: onDisk.size,
+        // Whole: a stream each for thousands of files at once would run out of file descriptors.
+        hash: await hashOf([await onDisk.bytes()]),
         encodings: {},
       };
     }),

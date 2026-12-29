@@ -1,5 +1,6 @@
 // Runs in the Astro CLI, on Node or Bun: node:* only.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -46,12 +47,17 @@ export async function writeStaticManifest(
     while (next < paths.length) {
       const index = next++;
       const path = paths[index]!;
-      const data = await readFile(join(client, path));
+      const file = join(client, path);
+      // Only a file to compress is read whole: several videos at once would fill the memory, and Node reads none over 2 GiB.
+      const data =
+        precompress && COMPRESSIBLE.test(path)
+          ? await readFile(file)
+          : undefined;
       files[index] = {
         path,
-        size: data.length,
-        hash: hashOf(data),
-        encodings: precompress
+        size: (await stat(file)).size,
+        hash: await hashOf(data ? [data] : createReadStream(file)),
+        encodings: data
           ? await compress(data, path, join(server, COMPRESSED_DIR))
           : {},
       };
@@ -70,7 +76,7 @@ async function compress(
   path: string,
   dir: string,
 ): Promise<Partial<Record<Encoding, number>>> {
-  if (data.length < MIN_SIZE || !COMPRESSIBLE.test(path)) return {};
+  if (data.length < MIN_SIZE) return {};
   const kept: Partial<Record<Encoding, number>> = {};
   // One after the other, so the manifest lists them in the same order in every build.
   for (const encoding of Object.keys(COMPRESS) as Encoding[]) {
