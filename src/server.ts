@@ -11,6 +11,13 @@ import { loadStatic } from "./static.js";
 setGetEnv((key) => process.env[key]);
 
 const autostart = process.env.ASTRO_BUN_AUTOSTART !== "disabled";
+/** What a signal does: ends the process, until `start` has a server to stop. */
+let stop: () => unknown = () => process.exit(0);
+// Set before the app loads, which can take a while: a container's first process gets no signal it has no handler for.
+if (autostart) {
+  process.on("SIGTERM", () => stop());
+  process.on("SIGINT", () => stop());
+}
 const app = createApp({ streaming: config.streaming });
 // The destination the app configured (a JSON logger, for one), resolved before the first line.
 await app.getLogger();
@@ -133,9 +140,9 @@ function describe(error: unknown): string {
     : String(error);
 }
 
-if (autostart) start();
+if (autostart) await start();
 
-function start(): void {
+async function start(): Promise<void> {
   // An empty PORT counts as none, as in Astro's Node adapter: Bun would read it as 0, any free port.
   const port = process.env.PORT ? Number(process.env.PORT) : config.port;
   const hostname =
@@ -164,30 +171,31 @@ function start(): void {
     });
   } catch (error) {
     logger.error(`Could not listen on ${hostname}:${port}\n${describe(error)}`);
+    await closeLog(Bun.sleep(config.shutdownTimeout));
     process.exit(1);
   }
   logger.info(`Server listening on ${server.url}`);
 
-  let stopping = false;
-  const stop = async () => {
-    // A second signal: stop waiting.
-    if (stopping) process.exit(1);
-    stopping = true;
-    const deadline = Date.now() + config.shutdownTimeout;
-    const force = setTimeout(
-      () => void server.stop(true),
-      config.shutdownTimeout,
+  stop = async () => {
+    // A second signal stops waiting, but not one that comes with the first: `bun run` passes on what its whole process group got.
+    stop = () => {};
+    setTimeout(() => (stop = () => process.exit(1)), 500);
+    const deadline = Bun.sleep(config.shutdownTimeout).then(() =>
+      server.stop(true),
     );
-    // Closes idle connections at once and resolves when the responses in flight are done.
+    // Closes idle connections at once and resolves when the responses in flight are done, or cut at the deadline.
     await server.stop();
-    clearTimeout(force);
-    await Promise.race([
-      Promise.allSettled(pending),
-      Bun.sleep(Math.max(0, deadline - Date.now())),
-    ]);
-    app.logger.close();
+    await Promise.race([Promise.allSettled(pending), deadline]);
+    await closeLog(deadline);
     process.exit(0);
   };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
+}
+
+/** Closes the log destination the app configured and waits, until the deadline, for what it still sends: Astro's `logger.close()` drops the promise. */
+async function closeLog(deadline: Promise<unknown>): Promise<void> {
+  try {
+    await Promise.race([logger.options.destination.close?.(), deadline]);
+  } catch {
+    // The process ends all the same.
+  }
 }

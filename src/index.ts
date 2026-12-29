@@ -28,7 +28,7 @@ export interface Options {
    */
   maxRequestBodySize?: number;
   /**
-   * Milliseconds a shutdown waits for the responses in flight before it closes their connections.
+   * Milliseconds a shutdown may take: it waits for the responses in flight, closing their connections at the end of this time, then for their background work and the log's last lines.
    * @default 8000
    */
   shutdownTimeout?: number;

@@ -35,7 +35,7 @@ The server listens on `HOST` and `PORT`, or on Astro's `server.host` and `server
 - **Every Astro feature.** Routing, middleware, actions, server islands, sessions, i18n, redirects, rewrites, cookies, CSP, and `src/fetch.ts` run inside Astro's `app.render()`: the adapter hands it each request and sends back its `Response`, with no `node:http` layer.
 - **Static files from memory.** At build time every client file is hashed, and text files get Brotli and gzip copies at their highest levels. The server sends the smallest copy each client accepts, with ETags and 304s, `immutable` caching for `/_astro/`, and HEAD. The smallest files are kept in memory (64 MiB by default); the rest, and what no page loads whole (video, audio, PDFs, archives), are read from disk, with byte ranges for players and downloads. Prerendered pages answer at their clean URLs, following `base`, `trailingSlash`, and `build.format`. Files other integrations write after the build (a sitemap, a search index, icons) are listed and compressed too. A symbolic link to a file, added to `dist/client` after the build, is not served; the build turns the ones in `public/` into files.
 - **Secure defaults.** The request URL is kept only for a `Host` listed in `security.allowedDomains`, as in Astro's Node adapter; `X-Forwarded-For` is trusted only behind such a host. No request path reaches the filesystem, dotfiles are not served (except `.well-known`), Bun's development error page is always off, and prerendered 404 and 500 pages, a locale's own among them, are read locally.
-- **A production lifecycle.** `SIGTERM` lets the responses in flight finish (within `shutdownTimeout`), then exits. Event streams outlive the idle timeout, which defaults to 60 s rather than Bun's 10. Bodies over `maxRequestBodySize` get 413. A port in use exits 1. An unhandled rejection is logged with the request it came from, not fatal. Every page module loads before the server listens.
+- **A production lifecycle.** `SIGTERM` lets the responses in flight, their background work, and the log finish (within `shutdownTimeout`, all of which an open event stream takes unless the app closes it in a `SIGTERM` listener of its own), then exits. Event streams outlive the idle timeout, which defaults to 60 s rather than Bun's 10. Bodies over `maxRequestBodySize` get 413. A port in use exits 1. An unhandled rejection is logged with the request it came from, not fatal. Every page module loads before the server listens.
 - **Sessions and images.** Sessions work with no driver configured, on files under the working directory. `astro:assets` transforms images with Sharp on Bun.
 - **No runtime dependencies.**
 
@@ -45,7 +45,7 @@ The server listens on `HOST` and `PORT`, or on Astro's `server.host` and `server
 bun({
   idleTimeout: 60, // seconds without a byte before Bun closes a connection, which it does within 4 s more
   maxRequestBodySize: 128 * 1024 * 1024, // bytes; larger bodies get 413, before the app runs when they declare their length
-  shutdownTimeout: 8000, // milliseconds SIGTERM waits for the responses in flight
+  shutdownTimeout: 8000, // milliseconds a stop may take: the responses in flight, then their background work and the log
   streaming: true, // send pages as they render
   preload: true, // load every page module at startup
   precompress: true, // write Brotli and gzip copies of text files at build time

@@ -139,10 +139,32 @@ describe.concurrent("timeouts, startup, and shutdown", () => {
     await launched.exited;
   });
 
-  test("a server whose port is taken exits 1 and says why", async () => {
+  test.skipIf(!signals)(
+    "SIGTERM waits for the background work a cache provider handed over, then for the log to close",
+    async () => {
+      const draining = await start(root);
+      await read(`${draining.origin}/quick`);
+      draining.signal("SIGTERM");
+      expect(await draining.exited).toBe(0);
+      await until(() => draining.log().includes("log closed"));
+      expect(draining.log()).toContain("written after the response");
+    },
+  );
+
+  test.skipIf(!signals)(
+    "SIGTERM while a page module still loads exits 0 at once",
+    async () => {
+      const loading = launch(root, { SLOW_LOAD: "60000" });
+      await until(() => loading.log().includes("page module loaded"));
+      loading.signal("SIGTERM");
+      expect(await loading.exited).toBe(0);
+    },
+  );
+
+  test("a server whose port is taken exits 1 and says why, once the log closes", async () => {
     const second = launch(root, { PORT: String(server.port) });
     expect(await second.exited).toBe(1);
-    await until(() => second.log().includes("Could not listen"));
+    await until(() => second.log().includes("log closed"));
     expect(second.log()).toContain("Could not listen");
   });
 
@@ -171,10 +193,22 @@ describe.concurrent("timeouts, startup, and shutdown", () => {
     10_000,
   );
 
+  test.skipIf(!signals)(
+    "a signal sent twice at once, as `bun run` does, still lets the response finish",
+    async () => {
+      const { draining, response } = await answering(700);
+      draining.signal("SIGTERM");
+      await Bun.sleep(5);
+      draining.signal("SIGTERM");
+      expect(await response).toBe("done after 700 ms");
+      expect(await draining.exited).toBe(0);
+    },
+  );
+
   test.skipIf(!signals)("a second signal exits at once, with 1", async () => {
     const { draining } = await answering(5000);
     draining.signal("SIGTERM");
-    await Bun.sleep(100);
+    await Bun.sleep(800);
     draining.signal("SIGTERM");
     expect(await draining.exited).toBe(1);
   });
