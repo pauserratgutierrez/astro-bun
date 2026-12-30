@@ -1,6 +1,6 @@
 # Design
 
-What the adapter must do for Astro 7 on Bun 1.5, and how. Checked against `astro` 7.5.4, `@astrojs/node` 11.2.3, `@types/bun` 1.5.0, and Bun's source at `bun-v1.5.0`.
+What the adapter must do for Astro 7 on Bun 1.5, and how. Checked against `astro` 7.5.5, `@astrojs/node` 11.2.3, `@types/bun` 1.5.0, and Bun's source at `bun-v1.5.0`.
 
 ## Two pieces
 
